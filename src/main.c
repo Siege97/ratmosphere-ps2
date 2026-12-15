@@ -1,12 +1,15 @@
 /*
- * Ratmosphere PS2 - sandbox de física (gsKit + libpad).
- * A lógica vive em game.c (testada no PC); aqui só há vídeo e controle.
- * Fase em escala 2x, tudo com retângulos coloridos (sprites vêm depois).
+ * Ratmosphere PS2 - sandbox de física com sprites (gsKit + libpad).
+ * A lógica vive em game.c e os sprites são gerados em sprites.c (ambos testados no PC);
+ * aqui só há vídeo e controle. Fase em escala 2x. O cenário ainda é de retângulos.
  *
  * Controles:  D-pad = mover/direção do dash   X = bater asas   Quadrado = dash
- *             Círculo = estourar um balão     Triângulo = renascer   Start = pausa
+ *             Círculo = estourar um balão     Triângulo = renascer
+ *             Select = mostrar hitboxes       Start = pausa
  */
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <kernel.h>
 #include <sifrpc.h>
 #include <loadfile.h>
@@ -15,6 +18,7 @@
 #include <libpad.h>
 #include <math.h>
 #include "game.h"
+#include "sprites.h"
 
 #define SCALE 2
 
@@ -30,15 +34,32 @@ static void init_pad(void)
 
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
 
+static GSTEXTURE tex_mouse[NUM_LOOKS];
+static GSTEXTURE tex_balloon;
+static int cur_alpha = 0x80;                 /* 0x80 = opaco; 0x40 = 50% (piscada de proteção) */
+
+static void upload_texture(GSGLOBAL *gs, GSTEXTURE *t, void *mem, int w, int h)
+{
+    memset(t, 0, sizeof *t);
+    t->Width = w;
+    t->Height = h;
+    t->PSM = GS_PSM_CT32;
+    t->Mem = mem;
+    t->Filter = GS_FILTER_NEAREST;
+    t->Vram = gsKit_vram_alloc(gs, gsKit_texture_size(w, h, GS_PSM_CT32), GSKIT_ALLOC_USERBUFFER);
+    gsKit_texture_upload(gs, t);
+}
+
+static float jsr(float v) { return floorf(v + 0.5f); }     /* Math.round do JavaScript */
+
 static void rect(const View *v, float x, float y, float w, float h, u32 rgb)
 {
-    float x0 = floorf(x + 0.5f), y0 = floorf(y + 0.5f);
-    float x1 = floorf(x + w + 0.5f), y1 = floorf(y + h + 0.5f);
+    float x0 = jsr(x), y0 = jsr(y), x1 = jsr(x + w), y1 = jsr(y + h);
     if (x1 <= x0 || y1 <= y0) return;
     gsKit_prim_sprite(v->gs,
         v->ox + x0 * SCALE, v->oy + y0 * SCALE,
         v->ox + x1 * SCALE, v->oy + y1 * SCALE,
-        1, GS_SETREG_RGBAQ((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 0x80, 0x00));
+        1, GS_SETREG_RGBAQ((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, cur_alpha, 0x00));
 }
 
 /* retângulo recortado à tela do jogo (as plataformas do chão passam das bordas) */
@@ -48,6 +69,28 @@ static void rect_clip(const View *v, float x, float y, float w, float h, u32 rgb
     if (x < 0) x = 0;
     if (x1 > SCR_W) x1 = SCR_W;
     rect(v, x, y, x1 - x, h, rgb);
+}
+
+static void outline(const View *v, float x, float y, float w, float h, u32 rgb)
+{
+    rect(v, x, y, w, 1, rgb);
+    rect(v, x, y + h - 1, w, 1, rgb);
+    rect(v, x, y, 1, h, rgb);
+    rect(v, x + w - 1, y, 1, h, rgb);
+}
+
+/* sprite texturizado recortado à tela do jogo; (u0,v0)-(u1,v1) em texels, podem estar invertidos (espelho) */
+static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w, float h,
+                    float u0, float v0, float u1, float v1)
+{
+    const float cx0 = fmaxf(x, 0), cx1 = fminf(x + w, SCR_W);
+    const float cy0 = fmaxf(y, 0), cy1 = fminf(y + h, SCR_H);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    const float a0 = (cx0 - x) / w, a1 = (cx1 - x) / w, b0 = (cy0 - y) / h, b1 = (cy1 - y) / h;
+    gsKit_prim_sprite_texture(v->gs, (GSTEXTURE *)t,
+        v->ox + cx0 * SCALE, v->oy + cy0 * SCALE, u0 + (u1 - u0) * a0, v0 + (v1 - v0) * b0,
+        v->ox + cx1 * SCALE, v->oy + cy1 * SCALE, u0 + (u1 - u0) * a1, v0 + (v1 - v0) * b1,
+        1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, cur_alpha, 0x00));
 }
 
 static void draw_level(const View *v)
@@ -83,25 +126,80 @@ static void draw_lava(const View *v)
     }
 }
 
-static void draw_mouse(const View *v, unsigned frame)
+/* linha de Bresenham, em pixels do jogo (a corda do balão) */
+static void line_px(const View *v, int x0, int y0, int x1, int y1, u32 rgb)
+{
+    const int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        if (x0 >= 0 && x0 < SCR_W) rect(v, (float)x0, (float)y0, 1, 1, rgb);
+        if (x0 == x1 && y0 == y1) break;
+        const int e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
+
+/* ratinho desenhado com o ponto de referência em x (permite repetir do outro lado da tela) */
+static void draw_mouse_at(const View *v, const Mouse *m, float x)
+{
+    if (m->state == S_GONE) return;
+    const int look = 0;
+    const int hx = (int)jsr(x + 4), hy = (int)jsr(m->y + 1);       /* ANCH = 1 */
+
+    if (m->state == S_ALIVE) {
+        for (int i = 0; i < 2; i++) {
+            if (!m->balloons[i]) continue;
+            const int al = i ? m->ba_pl : m->ba_cl, ad = i ? m->ba_pd : m->ba_cd;
+            const int bxl = hx - 4 + game_balx(m, i) + al;
+            const int byy = hy - 2 + ad;                           /* hy - corda */
+            line_px(v, bxl + 3, byy, hx + (int)jsr((i ? 1 : -1) * (1 - m->cen)), hy, 0xC2C3C7);
+            const float cx = (float)sprites_balloon_cell_x(look);
+            tsprite(v, &tex_balloon, (float)bxl, (float)(byy - 8), 7, 8, cx, 0, cx + 7, 8);
+        }
+    }
+
+    const int isDown = m->state == S_DOWN;
+    const int dead = isDown || m->state == S_FALLING || m->state == S_PLUNGE;
+    const int eyes = dead ? EYES_DEAD : (game_idle_blink(m, look) ? EYES_BLINK : EYES_OPEN);
+    int cx, cy;
+    sprites_frame_cell(game_wing_frame(m), game_legs(m), eyes, isDown, &cx, &cy);
+
+    const float ox = jsr(x + 4);
+    const float left = m->facing > 0 ? ox - (SPR_BX + 4) : ox - (SPR_CW - (SPR_BX + 4));
+    const float u0 = m->facing > 0 ? (float)cx : (float)(cx + SPR_CW);
+    const float u1 = m->facing > 0 ? (float)(cx + SPR_CW) : (float)cx;
+    if (isDown) {                                                  /* caído: de cabeça para baixo */
+        const float top = jsr(m->y + 4) - SPR_BY;
+        tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)(cy + SPR_CH), u1, (float)cy);
+        for (int k = 0; k < 3; k++) {                              /* estrelinhas girando */
+            const float a = g_clock * 5 + k * 2.1f;
+            rect(v, jsr(hx + cosf(a) * 5), jsr(m->y - 1 + sinf(a) * 2), 1, 1, 0xFFEC27);
+        }
+    } else {
+        const float top = jsr(m->y) - SPR_BY;
+        tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
+    }
+}
+
+static void draw_mouse(const View *v, int show_hitbox)
 {
     const Mouse *m = &g_mouse;
-    if (m->state == S_GONE) return;
-    if (m->state == S_ALIVE && m->blink > 0 && ((frame >> 2) & 1)) return;   /* piscando = protegido */
+    cur_alpha = (m->blink > 0 && ((int)floorf(m->blink * 16)) % 2 == 0) ? 0x40 : 0x80;   /* piscada: 50% */
+    draw_mouse_at(v, m, m->x);
+    if (m->x + 4 < 30) draw_mouse_at(v, m, m->x + SCR_W);
+    else if (m->x + 4 > SCR_W - 30) draw_mouse_at(v, m, m->x - SCR_W);
+    cur_alpha = 0x80;
 
-    Rect hit[3], col[3];
-    int n = game_rects(m, 0, hit);
-    game_rects(m, 1, col);
-    for (int k = 0; k < n; k++) {
-        if (hit[k].kind != R_BAL) continue;
-        rect(v, m->x + hit[k].ox, m->y + hit[k].oy, hit[k].w, hit[k].h, 0xFF004D);     /* balão (hitbox de ataque) */
-        rect(v, m->x + col[k].ox, m->y + col[k].oy, col[k].w, col[k].h, 0x7E2553);     /* caixa de colisão com o cenário */
-    }
-    u32 body = m->state == S_ALIVE ? 0x29ADFF : (m->state == S_FALLING ? 0x83769C : 0x5F574F);
-    rect(v, m->x + 1, m->y + 1, 6, 7, body);
-    if (m->state == S_ALIVE) {                                   /* agulha / pés: 11x2 */
-        float ax = m->facing > 0 ? m->x + 3 : m->x + 8 - (3 + 11);
-        rect(v, ax, m->y + 6, 11, 2, 0xFFF1E8);
+    if (show_hitbox && m->state != S_GONE) {
+        Rect hit[3];
+        const int n = game_rects(m, 0, hit);
+        for (int k = 0; k < n; k++)
+            outline(v, m->x + hit[k].ox, m->y + hit[k].oy, hit[k].w, hit[k].h, 0x00E436);
+        if (m->state == S_ALIVE) {                                 /* agulha / pés */
+            const float ax = m->facing > 0 ? m->x + 3 : m->x + 8 - (3 + 11);
+            outline(v, ax, m->y + 6, 11, 2, 0xFF004D);
+        }
     }
 }
 
@@ -123,10 +221,18 @@ int main(void)
     init_pad();
 
     GSGLOBAL *gs = gsKit_init_global();
+    gs->PrimAlphaEnable = GS_SETTING_ON;                           /* transparência dos sprites */
     dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
                 D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
     dmaKit_chan_init(DMA_CHANNEL_GIF);
     gsKit_init_screen(gs);
+    gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);    /* mistura: Cs*As + Cd*(1-As) */
+
+    sprites_build();
+    FlushCache(0);
+    for (int i = 0; i < NUM_LOOKS; i++) upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
+    upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
+
     gsKit_mode_switch(gs, GS_ONESHOT);
 
     View v = { gs, (gs->Width - SCR_W * SCALE) / 2, (gs->Height - SCR_H * SCALE) / 2 };
@@ -135,8 +241,7 @@ int main(void)
     game_init(0x2F6E2B1u);
 
     u16 prev = 0;
-    int paused = 0;
-    unsigned frame = 0;
+    int paused = 0, show_hitbox = 0;
 
     for (;;) {
         u16 btn = 0;
@@ -147,6 +252,7 @@ int main(void)
         prev = btn;
 
         if (edge & PAD_START) paused = !paused;
+        if (edge & PAD_SELECT) show_hitbox = !show_hitbox;
         if (edge & PAD_TRIANGLE) game_respawn();
         if (edge & PAD_CIRCLE) game_pop_one();
         if (!paused) {
@@ -157,13 +263,12 @@ int main(void)
 
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         draw_level(&v);
-        if (g_mouse.state == S_PLUNGE) { draw_mouse(&v, frame); draw_lava(&v); }   /* quem cai fica atrás da lava */
-        else { draw_lava(&v); draw_mouse(&v, frame); }
+        if (g_mouse.state == S_PLUNGE) { draw_mouse(&v, show_hitbox); draw_lava(&v); }   /* quem cai fica atrás da lava */
+        else { draw_lava(&v); draw_mouse(&v, show_hitbox); }
         draw_hud(&v, paused);
 
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
-        frame++;
     }
     return 0;
 }

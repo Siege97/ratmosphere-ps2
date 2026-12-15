@@ -5,6 +5,7 @@
 
 #define ANCH 1
 #define ROPE 2.0f
+enum { WING_MID_ = 0, WING_UP_ = 1, WING_DOWN_ = 2 };   /* mesma ordem de sprites.h */
 
 /* parâmetros (DEFAULTS do jogo web) */
 #define P_GRAVITY   285.0f
@@ -111,6 +112,33 @@ static float balx(const Mouse *m, int i)
 {
     float base = i ? BAL_RX : BAL_LX;
     return jsround(base + (BAL_CTR - base) * m->cen);
+}
+
+int game_balx(const Mouse *m, int i) { return (int)balx(m, i); }
+
+int game_wing_frame(const Mouse *m)
+{
+    if (m->state == S_FALLING || m->state == S_PLUNGE) return ((int)floorf(g_clock * 12)) % 2 ? WING_UP_ : WING_MID_;
+    if (m->state == S_DOWN) return WING_DOWN_;
+    if (m->flapT > 0) {
+        const float el = FLAP_ANIM - m->flapT;
+        return el < 0.08f ? WING_UP_ : el < 0.14f ? WING_MID_ : WING_DOWN_;
+    }
+    if (m->grounded) return WING_DOWN_;
+    if (m->vy < -14) return WING_DOWN_;
+    if (m->vy > 40) return WING_UP_;
+    return WING_MID_;
+}
+
+int game_legs(const Mouse *m)
+{
+    return (m->grounded && fabsf(m->vx) > 6) ? ((int)floorf(m->walkT / 0.11f)) % 2 : 0;
+}
+
+int game_idle_blink(const Mouse *m, int look)
+{
+    const int idle = m->state == S_ALIVE && m->grounded && fabsf(m->vx) < 6;
+    return idle && fmodf(g_clock + look * 1.37f, 3.2f) < 0.13f;
 }
 
 int game_rects(const Mouse *m, int scenery, Rect out[3])
@@ -410,6 +438,10 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         }
     }
 
+    m->ba_pl = m->ba_cl; m->ba_pd = m->ba_cd;                /* balão 2 segue o balão 1 com 1 passo de atraso */
+    m->ba_cl = (int)clampf(jsround(-m->vx / 28), -2, 2);
+    m->ba_cd = (int)clampf(jsround(-m->vy / 70), -1, 1);
+
     /* lava */
     if (alive || m->state == S_FALLING) {
         for (int i = 0; i < 2; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
@@ -422,6 +454,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         m->state = S_DOWN; m->downT = 1.6f; m->vx = 0; m->vy = 0;
         m->balloons[0] = m->balloons[1] = 0;
     }
+    if (m->grounded && fabsf(m->vx) > 6) m->walkT += dt; else m->walkT = 0;
 }
 
 void game_step(const Input *in, float dt)

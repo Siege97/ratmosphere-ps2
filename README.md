@@ -4,6 +4,7 @@ Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2
 
 - `web/` — versão original em HTML/JS (referência da lógica, física e arte)
 - `src/game.c` — lógica do jogo (física, colisões, balões, dash), sem dependências de PS2
+- `src/sprites.c` — sprites gerados em código (sem arquivos de imagem), idênticos aos do jogo web
 - `src/main.c` — vídeo (gsKit) e controle (libpad)
 - `tests/` — testes da lógica, rodam no PC: `./tests/run.sh`
 - `assets/` — sprites e sons convertidos
@@ -29,14 +30,16 @@ Abra o `.elf` no PCSX2, ou no console real via ULaunchELF (pendrive / Free McBoo
 | Quadrado | dash |
 | Círculo | estourar um balão |
 | Triângulo | renascer |
+| Select | mostrar/esconder hitboxes |
 | Start | pausa |
 
-Os retângulos são a hitbox real: balão vermelho = ataque, roxo escuro = colisão com o cenário, branco = agulha/pés.
+Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = agulha/pés.
 
 ## Roadmap
 
 1. [x] Esqueleto: vídeo gsKit, controle, fase desenhada
-2. [ ] Sprites como texturas (ratinho, balões, fundo)
+2. [x] Sprites do ratinho e dos balões (texturas geradas em código)
+   - [ ] Fundo (tijolos, grama, espinhos), gosma, corrente e lava animadas
 3. [x] Física e colisões (portadas de `web/`, 1 ratinho, com testes)
 4. [ ] Bots, pontuação, modos tempo/vidas
 5. [ ] Áudio (audsrv) e HUD/menus

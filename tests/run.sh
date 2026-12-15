@@ -1,6 +1,22 @@
 #!/bin/sh
-# Compila e roda os testes da lógica no PC (gcc/clang comum, sem PS2SDK).
+# Compila e roda os testes no PC (gcc/clang comum, sem PS2SDK):
+#  1) lógica do jogo (física, colisões)  2) sprites idênticos ao código original do jogo web (precisa de node)
 set -e
 cd "$(dirname "$0")/.."
-${CC:-gcc} -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_sim_test tests/sim_test.c src/game.c -lm
+CC="${CC:-gcc}"
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_sim_test tests/sim_test.c src/game.c -lm
 /tmp/ratmo_sim_test
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_sprites tests/dump_sprites.c src/sprites.c -lm
+if command -v node >/dev/null 2>&1; then
+  /tmp/ratmo_dump_sprites > /tmp/ratmo_sprites_c.txt
+  node tests/ref_sprites.js > /tmp/ratmo_sprites_js.txt
+  if diff -q /tmp/ratmo_sprites_c.txt /tmp/ratmo_sprites_js.txt >/dev/null; then
+    echo "sprites: identicos ao jogo web ($(grep -c '^F ' /tmp/ratmo_sprites_c.txt) quadros + $(grep -c '^B ' /tmp/ratmo_sprites_c.txt) baloes)"
+  else
+    echo "FALHOU: sprites diferem do jogo web"; diff /tmp/ratmo_sprites_c.txt /tmp/ratmo_sprites_js.txt | head -20; exit 1
+  fi
+else
+  echo "(node nao encontrado: comparacao de sprites ignorada)"
+fi

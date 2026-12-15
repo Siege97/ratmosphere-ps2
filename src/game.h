@@ -32,6 +32,8 @@ typedef struct {
     float dashT, dashCd, dashReload, chainHeat;
     int dashUsed, dashV, dashU, dashDir;
     int plopped;
+    float walkT;                 /* tempo andando no chão (anima as pernas) */
+    int ba_cl, ba_cd, ba_pl, ba_pd;   /* balões balançam: atual (c) e anterior (p), esquerda/baixo */
 } Mouse;
 
 typedef struct {
@@ -63,5 +65,11 @@ Input game_make_input(int left, int right, int up, int down, int flap_edge, int 
 int game_rects(const Mouse *m, int scenery, Rect out[3]);
 /* Deslocamento vertical (px) da animação de onda de um elo de corrente. */
 int game_chain_dy(const Solid *c);
+
+/* Animação (para o desenho) */
+int game_balx(const Mouse *m, int i);          /* x do balão i em relação ao ratinho */
+int game_wing_frame(const Mouse *m);           /* 0 mid, 1 up, 2 down */
+int game_legs(const Mouse *m);                 /* 0 ou 1 */
+int game_idle_blink(const Mouse *m, int look); /* 1 se está piscando os olhos (parado no chão) */
 
 #endif
