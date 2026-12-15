@@ -10,8 +10,12 @@ jobs:
     container: ghcr.io/ps2dev/ps2dev:latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install build tools
+        run: apk add --no-cache make git
       - name: Build ELF
-        run: make
+        run: |
+          echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK"
+          make
       - uses: actions/upload-artifact@v4
         with:
           name: ratmosphere-elf
