@@ -37,7 +37,7 @@ Os retângulos são a hitbox real: balão vermelho = ataque, roxo escuro = colis
 
 1. [x] Esqueleto: vídeo gsKit, controle, fase desenhada
 2. [ ] Sprites como texturas (ratinho, balões, fundo)
-3. [ ] Física e colisões (portar de `web/`)
+3. [x] Física e colisões (portadas de `web/`, 1 ratinho, com testes)
 4. [ ] Bots, pontuação, modos tempo/vidas
 5. [ ] Áudio (audsrv) e HUD/menus
 6. [ ] Multitap, até 4 jogadores
