@@ -1,0 +1,140 @@
+/* Testes headless da lógica (game.c). Rode com tests/run.sh */
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include "../src/game.h"
+
+#define DT (1.0f / 60.0f)
+static int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { printf("FALHOU: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static void run(const Input *in, int frames) { for (int i = 0; i < frames; i++) game_step(in, DT); }
+static Input none(void) { Input i = {0}; return i; }
+
+static void test_gravity_and_landing(void)
+{
+    game_init(1);
+    Input in = none();
+    run(&in, 60 * 4);
+    CHECK(g_mouse.state == S_ALIVE, "estado deveria ser vivo, é %d", g_mouse.state);
+    CHECK(g_mouse.grounded, "deveria ter pousado numa plataforma");
+    int ok = 0;
+    for (int i = 0; i < g_nsolids; i++)
+        if (g_solids[i].t == T_BRICK && fabsf(g_mouse.y + 8 - g_solids[i].y) < 0.1f) ok = 1;
+    CHECK(ok, "pé deveria estar no topo de um tijolo (y=%.2f)", g_mouse.y);
+}
+
+static void test_flap_rises_and_chain_pushes_down(void)
+{
+    game_init(2);
+    Input idle = none();
+    run(&idle, 60 * 2);
+    float y0 = g_mouse.y, miny = y0;
+    int chain_hit = 0;
+    for (int f = 0; f < 60 * 8; f++) {
+        Input in = none();
+        in.flap = (f % 8) == 0;
+        game_step(&in, DT);
+        if (g_mouse.y < miny) miny = g_mouse.y;
+        for (int i = 0; i < g_nsolids; i++) if (g_solids[i].t == T_CHAIN && g_solids[i].hit_on) chain_hit = 1;
+    }
+    CHECK(miny < y0 - 20, "bater asas deveria subir (y0=%.1f min=%.1f)", y0, miny);
+    CHECK(miny > 6, "não pode atravessar o teto (min=%.1f)", miny);
+    CHECK(chain_hit, "deveria ter batido na corrente");
+}
+
+static void test_walk_into_pit_plunges_and_respawns(void)
+{
+    game_init(3);
+    g_mouse.x = 30; g_mouse.y = 200; g_mouse.state = S_ALIVE; g_mouse.balloons[0] = g_mouse.balloons[1] = 1;
+    g_mouse.blink = 0;
+    Input in = none(); in.dir = 1;
+    int plunged = 0;
+    for (int f = 0; f < 60 * 5 && !plunged; f++) { game_step(&in, DT); if (g_mouse.state == S_PLUNGE) plunged = 1; }
+    CHECK(plunged, "andar para o buraco deveria afundar na lava");
+    Input idle = none();
+    run(&idle, 60 * 4);
+    CHECK(g_mouse.state == S_ALIVE, "deveria renascer (estado %d)", g_mouse.state);
+}
+
+static void test_pop_both_falls_crashes_respawns(void)
+{
+    game_init(4);
+    Input idle = none();
+    run(&idle, 60 * 2);
+    game_pop_one();
+    CHECK(g_mouse.state == S_ALIVE && g_mouse.blink > 1.0f, "1º balão: continua vivo e protegido");
+    game_pop_one();
+    CHECK(g_mouse.state == S_FALLING, "2º balão: deveria cair");
+    int crashed = 0;
+    for (int f = 0; f < 60 * 3 && !crashed; f++) { game_step(&idle, DT); if (g_mouse.state == S_DOWN) crashed = 1; }
+    CHECK(crashed, "deveria bater no chão");
+    run(&idle, 60 * 2);
+    CHECK(g_mouse.state == S_ALIVE && g_mouse.balloons[0] && g_mouse.balloons[1], "deveria renascer com 2 balões");
+}
+
+static void test_dash_uses_and_recharges(void)
+{
+    game_init(5);
+    Input idle = none();
+    run(&idle, 60 * 2);
+    Input d = none(); d.dash = 1;
+    game_step(&d, DT);
+    CHECK(g_mouse.dashUsed, "dash deveria estar gasto");
+    float vx = g_mouse.vx;
+    CHECK(vx > 150, "dash horizontal deveria ser rápido (vx=%.1f)", vx);
+    run(&idle, 60 * 3);
+    CHECK(!g_mouse.dashUsed, "dash deveria recarregar");
+}
+
+static void test_wraparound(void)
+{
+    game_init(6);
+    g_mouse.x = -10; g_mouse.y = 100; g_mouse.vx = -60;
+    g_mouse.balloons[0] = g_mouse.balloons[1] = 1; g_mouse.blink = 0;
+    Input in = none(); in.dir = -1;
+    int wrapped = 0;
+    for (int f = 0; f < 120 && !wrapped; f++) { game_step(&in, DT); if (g_mouse.x > 200) wrapped = 1; }
+    CHECK(wrapped, "sair pela esquerda deveria reaparecer pela direita (x=%.1f)", g_mouse.x);
+}
+
+static void test_fuzz(void)
+{
+    for (unsigned seed = 1; seed <= 20; seed++) {
+        game_init(seed * 7919u);
+        unsigned s = seed * 2654435761u;
+        for (int f = 0; f < 60 * 120; f++) {                 /* 2 min por semente */
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            Input in = game_make_input((s >> 3) & 1, (s >> 4) & 1, ((s >> 5) & 3) == 0, ((s >> 7) & 3) == 0,
+                                       ((s >> 9) & 7) == 0, ((s >> 12) & 31) == 0);
+            if (((s >> 17) & 1023) == 0) game_pop_one();
+            game_step(&in, DT);
+            const Mouse *m = &g_mouse;
+            if (!isfinite(m->x) || !isfinite(m->y) || !isfinite(m->vx) || !isfinite(m->vy)) { CHECK(0, "NaN/inf (seed %u frame %d)", seed, f); return; }
+            if (m->x < -20 || m->x > SCR_W + 20 || m->y < -20 || m->y > SCR_H + 40) { CHECK(0, "fora do mundo x=%.1f y=%.1f (seed %u frame %d)", m->x, m->y, seed, f); return; }
+            if (m->state == S_ALIVE || m->state == S_FALLING) {   /* o corpo não pode ficar enterrado em tijolo */
+                Rect r[3]; game_rects(m, 1, r);
+                for (int i = 0; i < g_nsolids; i++) {
+                    const Solid *sd = &g_solids[i];
+                    if (sd->t != T_BRICK) continue;
+                    float ix = fminf(m->x + r[0].ox + r[0].w, sd->x + sd->w) - fmaxf(m->x + r[0].ox, sd->x);
+                    float iy = fminf(m->y + r[0].oy + r[0].h, sd->y + sd->h) - fmaxf(m->y + r[0].oy, sd->y);
+                    if (ix > 1.0f && iy > 1.0f) { CHECK(0, "corpo enterrado no tijolo %d (ix=%.1f iy=%.1f seed %u frame %d)", i, ix, iy, seed, f); return; }
+                }
+            }
+        }
+    }
+}
+
+int main(void)
+{
+    test_gravity_and_landing();
+    test_flap_rises_and_chain_pushes_down();
+    test_walk_into_pit_plunges_and_respawns();
+    test_pop_both_falls_crashes_respawns();
+    test_dash_uses_and_recharges();
+    test_wraparound();
+    test_fuzz();
+    printf(fails ? "%d teste(s) falharam\n" : "todos os testes passaram\n", fails);
+    return fails ? 1 : 0;
+}

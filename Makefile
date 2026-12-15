@@ -1,6 +1,6 @@
 EE_BIN = ratmosphere.elf
-EE_OBJS = src/main.o
-EE_LIBS = -lgskit -ldmakit -lpad -lc -lkernel
+EE_OBJS = src/main.o src/game.o
+EE_LIBS = -lgskit -ldmakit -lpad -lc -lkernel -lm
 EE_INCS += -I$(PS2DEV)/gsKit/include
 EE_LDFLAGS += -L$(PS2DEV)/gsKit/lib
 

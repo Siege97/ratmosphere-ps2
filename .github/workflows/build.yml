@@ -5,6 +5,13 @@ on:
   pull_request:
 
 jobs:
+  test-logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes da lógica do jogo (no PC)
+        run: ./tests/run.sh
+
   build:
     runs-on: ubuntu-latest
     container: ghcr.io/ps2dev/ps2dev:latest
@@ -13,9 +20,7 @@ jobs:
       - name: Install build tools
         run: apk add --no-cache make git
       - name: Build ELF
-        run: |
-          echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK"
-          make
+        run: make
       - uses: actions/upload-artifact@v4
         with:
           name: ratmosphere-elf

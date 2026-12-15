@@ -3,7 +3,9 @@
 Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2SDK + gsKit.
 
 - `web/` — versão original em HTML/JS (referência da lógica, física e arte)
-- `src/` — código C do port
+- `src/game.c` — lógica do jogo (física, colisões, balões, dash), sem dependências de PS2
+- `src/main.c` — vídeo (gsKit) e controle (libpad)
+- `tests/` — testes da lógica, rodam no PC: `./tests/run.sh`
 - `assets/` — sprites e sons convertidos
 
 ## Build
@@ -17,6 +19,19 @@ O GitHub Actions (`.github/workflows/build.yml`) gera o `ratmosphere.elf` a cada
 ## Testar
 
 Abra o `.elf` no PCSX2, ou no console real via ULaunchELF (pendrive / Free McBoot).
+
+## Controles (sandbox de física)
+
+| Botão | Ação |
+|---|---|
+| D-pad | mover / direção do dash (↑ e ↓ fazem dash vertical) |
+| X | bater asas |
+| Quadrado | dash |
+| Círculo | estourar um balão |
+| Triângulo | renascer |
+| Start | pausa |
+
+Os retângulos são a hitbox real: balão vermelho = ataque, roxo escuro = colisão com o cenário, branco = agulha/pés.
 
 ## Roadmap
 
