@@ -20,3 +20,14 @@ if command -v node >/dev/null 2>&1; then
 else
   echo "(node nao encontrado: comparacao de sprites ignorada)"
 fi
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_scenery tests/dump_scenery.c src/scenery.c src/sprites.c src/game.c -lm
+if command -v node >/dev/null 2>&1; then
+  /tmp/ratmo_dump_scenery > /tmp/ratmo_scenery_c.txt
+  node tests/ref_scenery.js > /tmp/ratmo_scenery_js.txt
+  if diff -q /tmp/ratmo_scenery_c.txt /tmp/ratmo_scenery_js.txt >/dev/null; then
+    echo "cenario: identico ao jogo web (fundo, lava, gosma, corrente)"
+  else
+    echo "FALHOU: cenario difere do jogo web"; diff /tmp/ratmo_scenery_c.txt /tmp/ratmo_scenery_js.txt | head -20; exit 1
+  fi
+fi

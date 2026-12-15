@@ -52,6 +52,8 @@ extern int g_nsolids;
 extern Solid g_pits[2];
 extern Mouse g_mouse;
 extern float g_clock;
+extern float g_shake;          /* tempo restante do tremor de tela (batida no chão) */
+float game_rndf(void);         /* aleatório [0,1) */
 
 void game_init(unsigned seed);
 void game_respawn(void);

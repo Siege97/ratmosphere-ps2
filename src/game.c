@@ -46,6 +46,7 @@ int g_nsolids;
 Solid g_pits[2];
 Mouse g_mouse;
 float g_clock;
+float g_shake;
 
 static unsigned rng_state = 2463534242u;
 static float rndf(void)
@@ -54,6 +55,7 @@ static float rndf(void)
     return (float)(rng_state >> 8) / 16777216.0f;
 }
 
+float game_rndf(void) { return rndf(); }
 static float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 static float approachf(float v, float t, float d) { return v < t ? fminf(v + d, t) : fmaxf(v - d, t); }
 static float sgnf(float v) { return v > 0 ? 1.0f : (v < 0 ? -1.0f : 0.0f); }
@@ -184,6 +186,7 @@ void game_init(unsigned seed)
 {
     if (seed) rng_state = seed;
     g_clock = 0;
+    g_shake = 0;
     spawn_hist[0] = spawn_hist[1] = -1;
     build_level();
     game_respawn();
@@ -453,6 +456,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (m->state == S_FALLING && m->grounded) {            /* caiu sem balões: bate no chão */
         m->state = S_DOWN; m->downT = 1.6f; m->vx = 0; m->vy = 0;
         m->balloons[0] = m->balloons[1] = 0;
+        g_shake = 0.25f;
     }
     if (m->grounded && fabsf(m->vx) > 6) m->walkT += dt; else m->walkT = 0;
 }
@@ -460,6 +464,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
 void game_step(const Input *in, float dt)
 {
     g_clock += dt;
+    if (g_shake > 0) g_shake = fmaxf(0, g_shake - dt);
     step_mouse(&g_mouse, in, dt);
     for (int i = 0; i < g_nsolids; i++)
         if (g_solids[i].flash > 0) g_solids[i].flash = fmaxf(0, g_solids[i].flash - dt);

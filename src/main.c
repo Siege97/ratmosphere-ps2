@@ -1,7 +1,7 @@
 /*
  * Ratmosphere PS2 - sandbox de física com sprites (gsKit + libpad).
  * A lógica vive em game.c e os sprites são gerados em sprites.c (ambos testados no PC);
- * aqui só há vídeo e controle. Fase em escala 2x. O cenário ainda é de retângulos.
+ * aqui só há vídeo e controle. Fase em escala 2x: fundo pintado numa textura, lava/gosma/corrente animadas por quadro.
  *
  * Controles:  D-pad = mover/direção do dash   X = bater asas   Quadrado = dash
  *             Círculo = estourar um balão     Triângulo = renascer
@@ -19,6 +19,7 @@
 #include <math.h>
 #include "game.h"
 #include "sprites.h"
+#include "scenery.h"
 
 #define SCALE 2
 
@@ -35,7 +36,9 @@ static void init_pad(void)
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
 
 static GSTEXTURE tex_mouse[NUM_LOOKS];
-static GSTEXTURE tex_balloon;
+static GSTEXTURE tex_balloon;                 /* balões + tiles da corrente */
+static GSTEXTURE tex_bg;                      /* tijolos, grama e espinhos */
+#define ACTIVE_LOOKS 1                        /* só o azul por enquanto (VRAM); sobe para 4 com o multitap */
 static int cur_alpha = 0x80;                 /* 0x80 = opaco; 0x40 = 50% (piscada de proteção) */
 
 static void upload_texture(GSGLOBAL *gs, GSTEXTURE *t, void *mem, int w, int h)
@@ -93,37 +96,36 @@ static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w
         1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, cur_alpha, 0x00));
 }
 
-static void draw_level(const View *v)
+/* ponte entre o cenário (scenery.c) e o GS: retângulo da paleta com opacidade 0..1 */
+static void scenery_fill(void *ctx, int x, int y, int w, int h, int pal, double alpha)
+{
+    const int saved = cur_alpha;
+    cur_alpha = (int)(alpha * 0x80 + 0.5);
+    rect((const View *)ctx, (float)x, (float)y, (float)w, (float)h, sprites_pal_rgb(pal));
+    cur_alpha = saved;
+}
+
+static void draw_background(const View *v)
+{
+    tsprite(v, &tex_bg, 0, 0, SCR_W, SCR_H, 0, 0, SCR_W, SCR_H);
+}
+
+static void draw_lava(const View *v) { scenery_draw_lava(scenery_fill, (void *)v, g_clock); }
+
+static void draw_chains(const View *v)
 {
     for (int i = 0; i < g_nsolids; i++) {
-        const Solid *s = &g_solids[i];
-        switch (s->t) {
-        case T_BRICK:
-            rect_clip(v, s->x, s->y, s->w, s->h, 0x5F574F);
-            rect_clip(v, s->x, s->y, s->w, 3, 0x00E436);               /* grama */
-            break;
-        case T_RUBBER:
-            rect(v, s->x, s->y, s->w, s->h, s->flash > 0 ? 0xFFCCAA : 0xFF77A8);
-            break;
-        case T_SPIKE:
-            rect(v, s->x, s->y, s->w, 3, 0xFFF1E8);
-            rect(v, s->x + 1, s->y + 3, 2, 4, 0xC2C3C7);
-            rect(v, s->x + 5, s->y + 3, 2, 4, 0xC2C3C7);
-            break;
-        case T_CHAIN:
-            rect(v, s->x, s->y + game_chain_dy(s), s->w, 6, 0x83769C);
-            break;
-        default: break;
-        }
+        const Solid *c = &g_solids[i];
+        if (c->t != T_CHAIN) continue;
+        const float cx = (float)(CHAIN_CELL_X + scenery_chain_tile(c) * 8);
+        tsprite(v, &tex_balloon, c->x, c->y + game_chain_dy(c), 8, 8, cx, 0, cx + 8, 8);
     }
 }
 
-static void draw_lava(const View *v)
+static void draw_slime(const View *v)
 {
-    for (int i = 0; i < 2; i++) {
-        rect(v, g_pits[i].x, 216, g_pits[i].w, SCR_H - 216, 0xFF004D);
-        rect(v, g_pits[i].x, 216, g_pits[i].w, 2, 0xFFA300);
-    }
+    for (int i = 0; i < g_nsolids; i++)
+        if (g_solids[i].t == T_RUBBER) scenery_draw_slime(scenery_fill, (void *)v, &g_solids[i], g_clock);
 }
 
 /* linha de Bresenham, em pixels do jogo (a corda do balão) */
@@ -222,6 +224,7 @@ int main(void)
 
     GSGLOBAL *gs = gsKit_init_global();
     gs->PrimAlphaEnable = GS_SETTING_ON;                           /* transparência dos sprites */
+    gs->ZBuffering = GS_SETTING_OFF;                               /* desenhamos de trás para frente: economiza VRAM */
     dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
                 D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
     dmaKit_chan_init(DMA_CHANNEL_GIF);
@@ -229,9 +232,11 @@ int main(void)
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);    /* mistura: Cs*As + Cd*(1-As) */
 
     sprites_build();
+    scenery_build();                                               /* fundo + tiles da corrente (depois de sprites_build) */
     FlushCache(0);
-    for (int i = 0; i < NUM_LOOKS; i++) upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
+    for (int i = 0; i < ACTIVE_LOOKS; i++) upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
     upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
+    upload_texture(gs, &tex_bg, g_bg_tex, BG_TEX_W, BG_TEX_H);
 
     gsKit_mode_switch(gs, GS_ONESHOT);
 
@@ -262,9 +267,17 @@ int main(void)
         }
 
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
-        draw_level(&v);
-        if (g_mouse.state == S_PLUNGE) { draw_mouse(&v, show_hitbox); draw_lava(&v); }   /* quem cai fica atrás da lava */
-        else { draw_lava(&v); draw_mouse(&v, show_hitbox); }
+        View sv = v;                                                       /* a cena treme quando o ratinho bate no chão */
+        if (g_shake > 0) {
+            sv.ox += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
+            sv.oy += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
+        }
+        draw_background(&sv);
+        if (g_mouse.state == S_PLUNGE) draw_mouse(&sv, show_hitbox);       /* quem cai fica atrás da lava */
+        draw_lava(&sv);
+        draw_chains(&sv);
+        draw_slime(&sv);
+        if (g_mouse.state != S_PLUNGE) draw_mouse(&sv, show_hitbox);
         draw_hud(&v, paused);
 
         gsKit_queue_exec(gs);

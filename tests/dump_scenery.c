@@ -1,0 +1,77 @@
+/* Imprime o fundo e todas as chamadas de desenho do cenário (comparado com tests/ref_scenery.js). */
+#include <stdio.h>
+#include "../src/scenery.h"
+#include "../src/sprites.h"
+
+static void log_fill(void *ctx, int x, int y, int w, int h, int pal, double alpha)
+{
+    (void)ctx;
+    printf("%d %.3f %d %d %d %d\n", pal, alpha, x, y, w, h);
+}
+
+int main(void)
+{
+    game_init(1);
+    sprites_build();
+    scenery_build();
+
+    printf("BG\n");
+    for (int y = 0; y < SCR_H; y++) {
+        for (int x = 0; x < SCR_W; x++) {
+            const uint32_t p = g_bg_tex[y * BG_TEX_W + x];
+            char ch = '?';
+            for (int i = 0; i < 16; i++) {
+                const uint32_t rgb = sprites_pal_rgb(i);
+                if (p == (((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | 0x80000000u)) { ch = "0123456789abcdef"[i]; break; }
+            }
+            putchar(ch);
+        }
+        putchar('\n');
+    }
+
+    const double ts[] = { 0, 0.37, 1.1, 2.6, 5.05, 9.9, 33.3 };
+    for (unsigned i = 0; i < sizeof ts / sizeof ts[0]; i++) {
+        printf("LAVA %.2f\n", ts[i]);
+        scenery_draw_lava(log_fill, NULL, ts[i]);
+    }
+
+    const double st[] = { 0, 0.5, 1.7 };
+    for (unsigned a = 0; a < sizeof st / sizeof st[0]; a++)
+        for (int fl = 0; fl < 2; fl++) {
+            int n = 0;
+            for (int i = 0; i < g_nsolids; i++) {
+                if (g_solids[i].t != T_RUBBER) continue;
+                g_solids[i].flash = fl ? 0.12f : 0;
+                printf("SLIME t=%.2f flash=%d n=%d\n", st[a], fl, n++);
+                scenery_draw_slime(log_fill, NULL, &g_solids[i], st[a]);
+            }
+        }
+
+    g_clock = 3.0f;
+    int n = 0;
+    for (int i = 0; i < g_nsolids; i++) {
+        Solid *c = &g_solids[i];
+        if (c->t != T_CHAIN) continue;
+        if (n % 3 == 0) { c->hit_on = 1; c->hit_t0 = g_clock - 0.01f * n; c->hit_amp = (n % 2) ? 1.6f : 2.0f; }
+        printf("CHAIN n=%d\n", n);
+        scenery_draw_chain_px(log_fill, NULL, c);
+        n++;
+    }
+
+    printf("TILES\n");
+    for (int tile = 0; tile < 2; tile++) {
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                const uint32_t p = g_balloon_atlas[y * BAL_ATLAS_W + CHAIN_CELL_X + tile * 8 + x];
+                char ch = '.';
+                for (int i = 0; i < 16 && p; i++) {
+                    const uint32_t rgb = sprites_pal_rgb(i);
+                    if (p == (((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | 0x80000000u)) { ch = "0123456789abcdef"[i]; break; }
+                }
+                putchar(ch);
+            }
+            putchar('\n');
+        }
+    }
+    return 0;
+}
