@@ -31,3 +31,6 @@ if command -v node >/dev/null 2>&1; then
     echo "FALHOU: cenario difere do jogo web"; diff /tmp/ratmo_scenery_c.txt /tmp/ratmo_scenery_js.txt | head -20; exit 1
   fi
 fi
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_bg_order tests/bg_order_test.c src/scenery.c src/sprites.c src/game.c -lm
+/tmp/ratmo_bg_order

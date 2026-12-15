@@ -78,6 +78,9 @@ static const int BRICKS[9][4] = {
     { 38, 160, 28, 8 }, { 190, 160, 28, 8 }, { 112, 112, 32, 8 }, { 26, 72, 20, 8 }, { 210, 72, 20, 8 }
 };
 
+/* posições dos espinhos (mesmas de game.c; tabela própria para o fundo não depender da ordem de inicialização) */
+static const int SPIKES[2][2] = { { 64, 20 }, { 188, 20 } };
+
 void scenery_paint_background(FillFn fn, void *ctx)
 {
     Sink g = { fn, ctx, 1.0 };
@@ -85,8 +88,7 @@ void scenery_paint_background(FillFn fn, void *ctx)
         draw_bricks(&g, BRICKS[i][0], BRICKS[i][1] + 4, BRICKS[i][2], BRICKS[i][3] - 4);
         draw_grass(&g, BRICKS[i][0], BRICKS[i][1], BRICKS[i][2]);
     }
-    for (int i = 0; i < g_nsolids; i++)
-        if (g_solids[i].t == T_SPIKE) draw_spike(&g, (int)g_solids[i].x, (int)g_solids[i].y);
+    for (int i = 0; i < 2; i++) draw_spike(&g, SPIKES[i][0], SPIKES[i][1]);
 }
 
 /* ---------- lava ---------- */
