@@ -4,6 +4,7 @@
 #include <string.h>
 
 uint32_t g_mouse_atlas[NUM_LOOKS][ATLAS_W * ATLAS_H] __attribute__((aligned(128)));
+uint32_t g_mouse_sil[NUM_LOOKS][ATLAS_W * ATLAS_H] __attribute__((aligned(128)));
 uint32_t g_balloon_atlas[BAL_ATLAS_W * BAL_ATLAS_H] __attribute__((aligned(128)));
 
 /* Paleta PICO-8 */
@@ -17,6 +18,7 @@ static uint32_t rgba(uint32_t rgb)
 {
     return ((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | 0x80000000u;
 }
+uint32_t sprites_pal_rgba(int idx) { return rgba(PAL[idx]); }
 
 /* ---------- ratinho (pixel art 16x10 do usuário) ---------- */
 #define SPR_X 8
@@ -65,6 +67,7 @@ static const int LOOK_LIGHT[NUM_LOOKS] = { 6, 15, 15, 6 };
 static const int LOOK_BALLOON[NUM_LOOKS] = { 8, 12, 14, 10 };   /* bc de cada vaga */
 
 int sprites_balloon_color(int slot) { return LOOK_BALLOON[slot]; }
+int sprites_body_color(int look) { return LOOK_BODY[look]; }
 
 void sprites_frame_cell(int wing, int legs, int eyes, int bare, int *cx, int *cy)
 {
@@ -90,6 +93,8 @@ static void build_mouse(int look)
             at[(cy + y) * ATLAS_W + cx + x] = col[c - 'A'];
         }
     }
+    for (int i = 0; i < ATLAS_W * ATLAS_H; i++)                 /* silhueta: todo pixel opaco vira a cor do corpo */
+        g_mouse_sil[look][i] = at[i] ? col[0] : 0;
 }
 
 /* ---------- balões (escala 1, formato de ovo com contorno e brilho) ---------- */
@@ -144,10 +149,31 @@ static void build_balloon(int slot)
 
 int sprites_balloon_cell_x(int slot) { return slot * BAL_CELL_W; }
 
+/* ---------- detritos do nocaute: agulha (5x3, do sprite) e asa solta (3x3) ---------- */
+void sprites_debris_cell(int kind, int look, int *cx, int *cy, int *w, int *h)
+{
+    *cy = 8; *h = 3;
+    if (kind == 0) { *cx = look * 8; *w = 5; } else { *cx = 32; *w = 3; }
+}
+
+static void build_debris(void)
+{
+    for (int look = 0; look < NUM_LOOKS; look++) {
+        const uint32_t col[4] = { rgba(PAL[LOOK_BODY[look]]), rgba(PAL[LOOK_LIGHT[look]]), rgba(PAL[7]), rgba(PAL[0]) };
+        for (int y = 7; y <= 9; y++) for (int x = 11; x <= 15; x++) {
+            const char ch = SPRITE[y][x];
+            if (ch != '.') g_balloon_atlas[(8 + y - 7) * BAL_ATLAS_W + look * 8 + (x - 11)] = col[ch - 'A'];
+        }
+    }
+    for (int k = 0; k < 6; k++)                               /* asa (pose "mid"), sempre branca */
+        g_balloon_atlas[(8 + WING_POSE[0][k][1] - 6) * BAL_ATLAS_W + 32 + WING_POSE[0][k][0]] = rgba(PAL[7]);
+}
+
 void sprites_build(void)
 {
     for (int i = 0; i < NUM_LOOKS; i++) build_mouse(i);
     memset(g_balloon_atlas, 0, sizeof g_balloon_atlas);
     for (int i = 0; i < NUM_BALLOON_COLORS; i++) build_balloon(i);
+    build_debris();
     (void)BTOT;
 }

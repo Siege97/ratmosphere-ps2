@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 CC="${CC:-gcc}"
 
-$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_sim_test tests/sim_test.c src/game.c -lm
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_sim_test tests/sim_test.c src/game.c src/effects.c -lm
 /tmp/ratmo_sim_test
 
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_sprites tests/dump_sprites.c src/sprites.c -lm
@@ -21,7 +21,7 @@ else
   echo "(node nao encontrado: comparacao de sprites ignorada)"
 fi
 
-$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_scenery tests/dump_scenery.c src/scenery.c src/sprites.c src/game.c -lm
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_scenery tests/dump_scenery.c src/scenery.c src/sprites.c src/game.c src/effects.c -lm
 if command -v node >/dev/null 2>&1; then
   /tmp/ratmo_dump_scenery > /tmp/ratmo_scenery_c.txt
   node tests/ref_scenery.js > /tmp/ratmo_scenery_js.txt
@@ -32,5 +32,16 @@ if command -v node >/dev/null 2>&1; then
   fi
 fi
 
-$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_bg_order tests/bg_order_test.c src/scenery.c src/sprites.c src/game.c -lm
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_bg_order tests/bg_order_test.c src/scenery.c src/sprites.c src/game.c src/effects.c -lm
 /tmp/ratmo_bg_order
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_effects tests/dump_effects.c src/effects.c src/game.c src/scenery.c src/sprites.c -lm
+if command -v node >/dev/null 2>&1; then
+  /tmp/ratmo_dump_effects > /tmp/ratmo_fx_c.txt
+  node tests/ref_effects.js > /tmp/ratmo_fx_js.txt
+  if diff -q /tmp/ratmo_fx_c.txt /tmp/ratmo_fx_js.txt >/dev/null; then
+    echo "efeitos: identicos ao jogo web (anel de recarga, particulas, detritos)"
+  else
+    echo "FALHOU: efeitos diferem do jogo web"; diff /tmp/ratmo_fx_c.txt /tmp/ratmo_fx_js.txt | head -20; exit 1
+  fi
+fi

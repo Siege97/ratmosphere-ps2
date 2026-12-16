@@ -20,6 +20,7 @@
 #include "game.h"
 #include "sprites.h"
 #include "scenery.h"
+#include "effects.h"
 
 #define SCALE 2
 
@@ -36,6 +37,7 @@ static void init_pad(void)
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
 
 static GSTEXTURE tex_mouse[NUM_LOOKS];
+static GSTEXTURE tex_sil[NUM_LOOKS];          /* silhuetas: flash do ratinho na recarga do dash */
 static GSTEXTURE tex_balloon;                 /* balões + tiles da corrente */
 static GSTEXTURE tex_bg;                      /* tijolos, grama e espinhos */
 #define ACTIVE_LOOKS 1                        /* só o azul por enquanto (VRAM); sobe para 4 com o multitap */
@@ -180,7 +182,8 @@ static void draw_mouse_at(const View *v, const Mouse *m, float x)
         }
     } else {
         const float top = jsr(m->y) - SPR_BY;
-        tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
+        const GSTEXTURE *tex = game_ring_frame(m) == 2 ? &tex_sil[look] : &tex_mouse[look];   /* 3º quadro do anel: silhueta */
+        tsprite(v, tex, left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
     }
 }
 
@@ -203,6 +206,34 @@ static void draw_mouse(const View *v, int show_hitbox)
             outline(v, ax, m->y + 6, 11, 2, 0xFF004D);
         }
     }
+}
+
+/* agulha e asa soltas no nocaute: quadrilátero girado (a ordem dos vértices é a de uma tira de triângulos: TL, TR, BL, BR) */
+static void draw_debris(const View *v)
+{
+    for (int i = 0; i < g_ndebris; i++) {
+        const Debris *d = &g_debris[i];
+        if (d->x < 0 || d->x > SCR_W) continue;
+        float c[8]; int tw, th, cx, cy, w, h;
+        const int a = (int)(fx_debris_corners(d, c, &tw, &th) * 0x80 + 0.5f);
+        sprites_debris_cell(d->kind, d->look, &cx, &cy, &w, &h);
+        const float X[4] = { v->ox + c[0] * SCALE, v->ox + c[2] * SCALE, v->ox + c[6] * SCALE, v->ox + c[4] * SCALE };   /* TL TR BL BR */
+        const float Y[4] = { v->oy + c[1] * SCALE, v->oy + c[3] * SCALE, v->oy + c[7] * SCALE, v->oy + c[5] * SCALE };
+        gsKit_prim_quad_texture(v->gs, &tex_balloon,
+            X[0], Y[0], (float)cx, (float)cy,
+            X[1], Y[1], (float)(cx + w), (float)cy,
+            X[2], Y[2], (float)cx, (float)(cy + h),
+            X[3], Y[3], (float)(cx + w), (float)(cy + h),
+            1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, a, 0x00));
+    }
+}
+
+static void draw_ring(const View *v)
+{
+    const Mouse *m = &g_mouse;
+    const int k = game_ring_frame(m);
+    if (k < 0 || m->state == S_GONE) return;
+    fx_ring_draw(scenery_fill, (void *)v, (int)jsr(m->x + 4), (int)jsr(m->y + 4), k, sprites_body_color(0));
 }
 
 static void draw_hud(const View *v, int paused)
@@ -234,7 +265,10 @@ int main(void)
     sprites_build();
     scenery_build();                                               /* fundo + tiles da corrente (depois de sprites_build) */
     FlushCache(0);
-    for (int i = 0; i < ACTIVE_LOOKS; i++) upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
+    for (int i = 0; i < ACTIVE_LOOKS; i++) {
+        upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
+        upload_texture(gs, &tex_sil[i], g_mouse_sil[i], ATLAS_W, ATLAS_H);
+    }
     upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
     upload_texture(gs, &tex_bg, g_bg_tex, BG_TEX_W, BG_TEX_H);
 
@@ -278,6 +312,9 @@ int main(void)
         draw_chains(&sv);
         draw_slime(&sv);
         if (g_mouse.state != S_PLUNGE) draw_mouse(&sv, show_hitbox);
+        draw_debris(&sv);
+        draw_ring(&sv);
+        fx_draw(scenery_fill, &sv);                                        /* partículas por cima de tudo */
         draw_hud(&v, paused);
 
         gsKit_queue_exec(gs);

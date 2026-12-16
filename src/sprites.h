@@ -27,7 +27,10 @@ enum { WING_MID = 0, WING_UP = 1, WING_DOWN = 2 };
 enum { EYES_OPEN = 0, EYES_BLINK = 1, EYES_DEAD = 2 };
 
 extern uint32_t g_mouse_atlas[NUM_LOOKS][ATLAS_W * ATLAS_H];
+extern uint32_t g_mouse_sil[NUM_LOOKS][ATLAS_W * ATLAS_H];   /* mesmos quadros, todos os pixels na cor do corpo (flash da recarga do dash) */
 extern uint32_t g_balloon_atlas[BAL_ATLAS_W * BAL_ATLAS_H];
+/* g_balloon_atlas: balões (x 0..31, y 0..7), tiles da corrente (x 32..47, y 0..7, escritos por scenery.c),
+   agulhas por cor (x = 8*look, y 8..10, 5x3) e asa solta (x 32, y 8..10, 3x3) */
 
 void sprites_build(void);
 
@@ -42,5 +45,11 @@ int sprites_balloon_color(int slot);
 void sprites_layer(char out[SPR_CH][SPR_CW], int legs, int dead, int blink, int wing, int bare);
 /* para testes: cor RGB (0xRRGGBB) da paleta */
 uint32_t sprites_pal_rgb(int idx);
+/* cor da paleta no formato do GS (alfa 0x80) */
+uint32_t sprites_pal_rgba(int idx);
+/* detritos do nocaute: kind 0 = agulha, 1 = asa */
+void sprites_debris_cell(int kind, int look, int *cx, int *cy, int *w, int *h);
+/* cor do corpo do ratinho (índice da paleta) */
+int sprites_body_color(int look);
 
 #endif

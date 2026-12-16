@@ -25,11 +25,16 @@ function mockDocument() {
   };
 }
 
+const looksSrc = html.match(/const LOOKS = \[[\s\S]*?\n  \];/)[0];
+const debrisSrc = html.slice(html.indexOf('function debrisSprite'), html.indexOf('function drawDebris'));
 const mod = new Function('document', `
   ${palSrc}
   ${pure}
   ${balSrc}
-  return { PAL, composeFrame, CH, CW, balloonSprite, balloonDims };
+  ${looksSrc}
+  const debrisCache = {};
+  ${debrisSrc}
+  return { PAL, composeFrame, CH, CW, balloonSprite, balloonDims, debrisSprite };
 `)(mockDocument());
 
 const names = ['mid', 'up', 'down'];
@@ -52,5 +57,24 @@ for (const ci of [8, 12, 14, 10]) {
     }
     out += line + '\n';
   }
+}
+for (let look = 0; look < 4; look++) for (const kind of ['needle', 'wing']) {
+  out += `D ${kind} ${look}\n`;
+  const cv = mod.debrisSprite(kind, look);
+  cv.getContext();
+  for (let y = 0; y < 3; y++) {
+    let line = '';
+    for (let x = 0; x < cv.width; x++) {
+      const c = cv.px[y] && cv.px[y][x];
+      line += c ? '0123456789abcdef'[mod.PAL.findIndex(p => p.toLowerCase() === c.toLowerCase())] : '.';
+    }
+    out += line + '\n';
+  }
+}
+for (let bare = 0; bare < 2; bare++) for (let eyes = 0; eyes < 3; eyes++)
+for (let wing = 0; wing < 3; wing++) for (let legs = 0; legs < 2; legs++) {
+  out += `S wing=${wing} legs=${legs} eyes=${eyes} bare=${bare}\n`;
+  const g = mod.composeFrame(names[wing], legs, eyes === 2, eyes === 1, !!bare);
+  for (const row of g) out += row.map(c => (c === '.' ? '.' : '#')).join('') + '\n';   // tinted(): todo pixel opaco vira a cor do corpo
 }
 process.stdout.write(out);

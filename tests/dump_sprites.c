@@ -28,5 +28,32 @@ int main(void)
             putchar('\n');
         }
     }
+    for (int look = 0; look < NUM_LOOKS; look++) for (int kind = 0; kind < 2; kind++) {
+        int cx, cy, w, h;
+        sprites_debris_cell(kind, look, &cx, &cy, &w, &h);
+        printf("D %s %d\n", kind ? "wing" : "needle", look);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                const uint32_t p = g_balloon_atlas[(cy + y) * BAL_ATLAS_W + cx + x];
+                char ch = '.';
+                for (int i = 0; i < 16 && p; i++) if (p == sprites_pal_rgba(i)) { ch = "0123456789abcdef"[i]; break; }
+                putchar(ch);
+            }
+            putchar('\n');
+        }
+    }
+    for (int bare = 0; bare < 2; bare++) for (int eyes = 0; eyes < 3; eyes++)
+    for (int wing = 0; wing < 3; wing++) for (int legs = 0; legs < 2; legs++) {
+        int cx, cy;
+        sprites_frame_cell(wing, legs, eyes, bare, &cx, &cy);
+        printf("S wing=%d legs=%d eyes=%d bare=%d\n", wing, legs, eyes, bare);
+        for (int y = 0; y < SPR_CH; y++) {
+            for (int x = 0; x < SPR_CW; x++) {
+                const uint32_t p = g_mouse_sil[0][(cy + y) * ATLAS_W + cx + x];
+                putchar(p == 0 ? '.' : (p == sprites_pal_rgba(sprites_body_color(0)) ? '#' : '?'));
+            }
+            putchar('\n');
+        }
+    }
     return 0;
 }

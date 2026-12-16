@@ -9,6 +9,7 @@
 #define SCR_W 256
 #define SCR_H 224
 #define MAX_SOLIDS 64
+#define GAME_GRAVITY 285.0f      /* px/s^2 (também usada pelos detritos) */
 
 typedef enum { T_WALL, T_BRICK, T_RUBBER, T_SPIKE, T_CHAIN } SolidType;
 
@@ -34,6 +35,10 @@ typedef struct {
     int plopped;
     float walkT;                 /* tempo andando no chão (anima as pernas) */
     int ba_cl, ba_cd, ba_pl, ba_pd;   /* balões balançam: atual (c) e anterior (p), esquerda/baixo */
+    int bc;                      /* cor dos balões (índice da paleta) */
+    float sinkT;                 /* intervalo das bolhas enquanto afunda na lava */
+    int ring_on;                 /* anel de recarga do dash em andamento */
+    float ring_t0;
 } Mouse;
 
 typedef struct {
@@ -71,6 +76,7 @@ int game_chain_dy(const Solid *c);
 /* Animação (para o desenho) */
 int game_balx(const Mouse *m, int i);          /* x do balão i em relação ao ratinho */
 int game_wing_frame(const Mouse *m);           /* 0 mid, 1 up, 2 down */
+int game_ring_frame(const Mouse *m);           /* quadro do anel de recarga (0..2) ou -1 */
 int game_legs(const Mouse *m);                 /* 0 ou 1 */
 int game_idle_blink(const Mouse *m, int look); /* 1 se está piscando os olhos (parado no chão) */
 

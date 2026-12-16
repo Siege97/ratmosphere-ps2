@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "../src/game.h"
+#include "../src/effects.h"
 
 #define DT (1.0f / 60.0f)
 static int fails = 0;
@@ -98,6 +99,66 @@ static void test_wraparound(void)
     CHECK(wrapped, "sair pela esquerda deveria reaparecer pela direita (x=%.1f)", g_mouse.x);
 }
 
+
+static void test_effects(void)
+{
+    /* estouro de balão: 8 partículas, cores do balão (8) ou branco (7), velocidade 30..70 */
+    game_init(11);
+    Input idle = none();
+    run(&idle, 60 * 2);
+    fx_clear();
+    game_pop_one();
+    CHECK(g_nfx == 8, "estouro deveria gerar 8 partículas (gerou %d)", g_nfx);
+    int white = 0;
+    for (int i = 0; i < g_nfx; i++) {
+        const float sp = sqrtf(g_fx[i].vx * g_fx[i].vx + g_fx[i].vy * g_fx[i].vy);
+        CHECK(sp >= 29.9f && sp <= 70.1f, "velocidade fora de 30..70: %.1f", sp);
+        CHECK(g_fx[i].c == 8 || g_fx[i].c == 7, "cor inesperada %d", g_fx[i].c);
+        if (g_fx[i].c == 7) white++;
+    }
+    CHECK(white == 2, "2 das 8 partículas deveriam ser brancas (são %d)", white);
+
+    /* partículas expiram */
+    run(&idle, 60);
+    CHECK(g_nfx == 0, "partículas deveriam expirar em 1 s (restam %d)", g_nfx);
+
+    /* bater asas solta 2 pozinhos */
+    fx_clear();
+    Input f = none(); f.flap = 1;
+    game_step(&f, DT);
+    CHECK(g_nfx == 2, "bater asas deveria soltar 2 partículas (soltou %d)", g_nfx);
+
+    /* nocaute: bate no chão -> 2 detritos que caem, quicam e somem */
+    game_init(12);
+    run(&idle, 60 * 2);
+    game_pop_one(); game_pop_one();
+    int saw = 0;
+    for (int fr = 0; fr < 60 * 3; fr++) { game_step(&idle, DT); if (g_ndebris == 2) saw = 1; }
+    CHECK(saw, "bater no chão deveria soltar agulha e asa");
+    run(&idle, 60 * 3);
+    CHECK(g_ndebris == 0, "detritos deveriam sumir (restam %d)", g_ndebris);
+    CHECK(g_nfx <= MAX_FX, "partículas acima do limite");
+
+    /* anel de recarga: dash gasto -> recarrega sozinho em 1,5 s -> anel de 3 quadros */
+    game_init(13);
+    run(&idle, 60 * 2);
+    Input d = none(); d.dash = 1;
+    game_step(&d, DT);
+    CHECK(game_ring_frame(&g_mouse) == -1, "sem anel antes de recarregar");
+    int frames[3] = { 0, 0, 0 };
+    for (int fr = 0; fr < 60 * 4; fr++) { game_step(&idle, DT); int k = game_ring_frame(&g_mouse); if (k >= 0) frames[k]++; }
+    CHECK(frames[0] > 0 && frames[1] > 0 && frames[2] > 0, "anel deveria passar pelos 3 quadros (%d %d %d)", frames[0], frames[1], frames[2]);
+    CHECK(game_ring_frame(&g_mouse) == -1, "anel deveria terminar");
+
+    /* lava: respingo ao cair e bolhas enquanto afunda */
+    game_init(14);
+    g_mouse.x = 52; g_mouse.y = 205; g_mouse.blink = 0;
+    fx_clear();
+    int splash = 0;
+    for (int fr = 0; fr < 60 * 2; fr++) { game_step(&idle, DT); if (g_mouse.plopped && g_nfx >= 10) splash = 1; }
+    CHECK(splash, "cair na lava deveria gerar respingo");
+}
+
 static void test_fuzz(void)
 {
     for (unsigned seed = 1; seed <= 20; seed++) {
@@ -109,6 +170,7 @@ static void test_fuzz(void)
                                        ((s >> 9) & 7) == 0, ((s >> 12) & 31) == 0);
             if (((s >> 17) & 1023) == 0) game_pop_one();
             game_step(&in, DT);
+            if (g_nfx < 0 || g_nfx > MAX_FX || g_ndebris < 0 || g_ndebris > MAX_DEBRIS) { CHECK(0, "efeitos fora do limite (seed %u frame %d)", seed, f); return; }
             const Mouse *m = &g_mouse;
             if (!isfinite(m->x) || !isfinite(m->y) || !isfinite(m->vx) || !isfinite(m->vy)) { CHECK(0, "NaN/inf (seed %u frame %d)", seed, f); return; }
             if (m->x < -20 || m->x > SCR_W + 20 || m->y < -20 || m->y > SCR_H + 40) { CHECK(0, "fora do mundo x=%.1f y=%.1f (seed %u frame %d)", m->x, m->y, seed, f); return; }
@@ -134,6 +196,7 @@ int main(void)
     test_pop_both_falls_crashes_respawns();
     test_dash_uses_and_recharges();
     test_wraparound();
+    test_effects();
     test_fuzz();
     printf(fails ? "%d teste(s) falharam\n" : "todos os testes passaram\n", fails);
     return fails ? 1 : 0;

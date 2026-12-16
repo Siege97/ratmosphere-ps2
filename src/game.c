@@ -1,5 +1,6 @@
 /* Ratmosphere - lógica do jogo. Veja game.h. */
 #include "game.h"
+#include "effects.h"
 #include <math.h>
 #include <string.h>
 
@@ -8,7 +9,7 @@
 enum { WING_MID_ = 0, WING_UP_ = 1, WING_DOWN_ = 2 };   /* mesma ordem de sprites.h */
 
 /* parâmetros (DEFAULTS do jogo web) */
-#define P_GRAVITY   285.0f
+#define P_GRAVITY   GAME_GRAVITY
 #define P_FLAP      112.0f
 #define P_AIR_ACCEL 165.0f
 #define P_MAX_AIR   75.0f
@@ -132,6 +133,13 @@ int game_wing_frame(const Mouse *m)
     return WING_MID_;
 }
 
+int game_ring_frame(const Mouse *m)
+{
+    if (!m->ring_on) return -1;
+    const int k = (int)floorf((g_clock - m->ring_t0) / 0.05f);
+    return (k >= 0 && k < 3) ? k : -1;
+}
+
 int game_legs(const Mouse *m)
 {
     return (m->grounded && fabsf(m->vx) > 6) ? ((int)floorf(m->walkT / 0.11f)) % 2 : 0;
@@ -180,6 +188,7 @@ void game_respawn(void)
     m->state = S_ALIVE;
     m->balloons[0] = m->balloons[1] = 1;
     m->blink = 1.2f;
+    m->bc = 8;
 }
 
 void game_init(unsigned seed)
@@ -187,6 +196,7 @@ void game_init(unsigned seed)
     if (seed) rng_state = seed;
     g_clock = 0;
     g_shake = 0;
+    fx_clear();
     spawn_hist[0] = spawn_hist[1] = -1;
     build_level();
     game_respawn();
@@ -196,6 +206,7 @@ static void pop_balloon(Mouse *m, int i)
 {
     if (m->state != S_ALIVE || !m->balloons[i]) return;
     m->balloons[i] = 0;
+    fx_burst(m->x + balx(m, i) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
     if (!m->balloons[0] && !m->balloons[1]) { m->state = S_FALLING; m->grounded = 0; m->flapT = 0; m->blink = 0; }
     else m->blink = GRACE;
 }
@@ -211,6 +222,7 @@ static void recharge_dash(Mouse *m)
 {
     if (!m->dashUsed || m->state != S_ALIVE) return;
     m->dashUsed = 0;
+    m->ring_on = 1; m->ring_t0 = g_clock;
 }
 
 static void do_flap(Mouse *m, int dir, int nb)
@@ -220,6 +232,7 @@ static void do_flap(Mouse *m, int dir, int nb)
     m->grounded = 0;
     m->flapT = FLAP_ANIM;
     m->flapCd = FLAP_CD;
+    fx_puff(m->x + 3, m->y + 7, 2, 8, 1);
 }
 
 Input game_make_input(int left, int right, int up, int down, int flap_edge, int dash_edge)
@@ -255,7 +268,23 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (m->state == S_PLUNGE) {
         m->vy = fminf(m->vy + P_GRAVITY * dt, 50);
         m->y += m->vy * dt;
-        if (m->y + ANCH + 10 >= 216 && !m->plopped) m->plopped = 1;
+        const float pcx = m->x + 4;
+        if (m->y + ANCH + 10 >= 216 && !m->plopped) {            /* tocou a lava: respingo */
+            m->plopped = 1; m->sinkT = 0;
+            for (int i = 0; i < 10; i++) {
+                const float a = -3.14159265f / 2 + (game_rndf() - 0.5f) * 1.6f, sp = 35 + game_rndf() * 45;
+                static const int LAVA_C[3] = { 8, 9, 10 };
+                fx_add(pcx + (game_rndf() - 0.5f) * 6, 215, cosf(a) * sp * 0.6f, sinf(a) * sp, 260, 0.55f, LAVA_C[i % 3], 1);
+            }
+        }
+        if (m->plopped && m->y < SCR_H) {                         /* afundando: bolhas e fagulhas subindo */
+            m->sinkT -= dt;
+            if (m->sinkT <= 0) {
+                m->sinkT = 0.07f;
+                fx_add(pcx + (game_rndf() - 0.5f) * 10, 216 + game_rndf() * 3, (game_rndf() - 0.5f) * 14, -(14 + game_rndf() * 22), 90, 0.45f,
+                       game_rndf() < 0.5f ? 10 : 9, game_rndf() < 0.3f ? 2 : 1);
+            }
+        }
         if (m->y > SCR_H + 4) { m->state = S_GONE; m->downT = 1.0f; }
         return;
     }
@@ -274,14 +303,17 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (alive && inp->dashY && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {
         m->dashT = DASH_TIME_V; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 1; m->dashU = 0; m->dashDir = m->facing;
+        fx_puff(m->x + 4, m->y - 1, 4, 4, 0);
     }
     if (alive && inp->dashU && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {
         m->dashT = DASH_TIME_U; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 0; m->dashU = 1; m->dashDir = m->facing;
+        fx_puff(m->x + 4, m->y + 8, 4, 4, 1);
     }
     if (alive && inp->dash && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {
         m->dashT = DASH_TIME; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 0; m->dashU = 0; m->dashDir = inp->dash; m->facing = inp->dash;
+        fx_puff(m->x + 4 - inp->dash * 3, m->y + 6, 4, 4, 0);
     }
     if (dir) m->facing = dir;
     if (m->flapCd > 0) m->flapCd -= dt;
@@ -308,6 +340,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         if (m->dashV) { m->vy = DASH_SPEED; m->vx *= 0.9f; }
         else if (m->dashU) { m->vy = -DASH_SPEED; m->vx *= 0.9f; }
         else { m->vx = m->dashDir * DASH_SPEED * cosf(DASH_ANG); m->vy = DASH_SPEED * sinf(DASH_ANG); }
+        if (game_rndf() < 0.7f) fx_add(m->x + 4 - m->dashDir * 3, m->y + 2 + game_rndf() * 5, 0, 0, 0, 0.18f, 7, 1);   /* rastro */
         if (m->dashT <= 0) {
             if (m->dashV) m->vy = fminf(m->vy, 60);
             else if (m->dashU) m->vy = fmaxf(m->vy, -60);
@@ -423,7 +456,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         else m->vy = -vyb * 0.35f;
     }
     if (bodyWall && m->dashCd <= 0) recharge_dash(m);
-    (void)wasGrounded;
+    if (m->grounded && !wasGrounded && vyb > 52 && alive) fx_puff(m->x + 4, m->y + 7, 3, 8, 0);   /* poeira do pouso */
 
     if (m->x + 4 < 0) m->x += SCR_W; else if (m->x + 4 >= SCR_W) m->x -= SCR_W;   /* wrap-around */
 
@@ -448,6 +481,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     /* lava */
     if (alive || m->state == S_FALLING) {
         for (int i = 0; i < 2; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
+            for (int b = 0; b < 2; b++) if (m->balloons[b]) fx_burst(m->x + balx(m, b) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
             m->balloons[0] = m->balloons[1] = 0;
             m->state = S_PLUNGE; m->plopped = 0; m->vx = 0; m->grounded = 0; m->blink = 0; m->flapT = 0;
             return;
@@ -457,6 +491,8 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         m->state = S_DOWN; m->downT = 1.6f; m->vx = 0; m->vy = 0;
         m->balloons[0] = m->balloons[1] = 0;
         g_shake = 0.25f;
+        fx_puff(m->x + 4, m->y + 7, 8, 12, 0);
+        fx_spawn_debris(m->x, m->y, m->facing, 0);
     }
     if (m->grounded && fabsf(m->vx) > 6) m->walkT += dt; else m->walkT = 0;
 }
@@ -468,4 +504,5 @@ void game_step(const Input *in, float dt)
     step_mouse(&g_mouse, in, dt);
     for (int i = 0; i < g_nsolids; i++)
         if (g_solids[i].flash > 0) g_solids[i].flash = fmaxf(0, g_solids[i].flash - dt);
+    fx_step(dt);
 }
