@@ -9,7 +9,8 @@
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { printf("FALHOU: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
 
-static void run(const Input *in, int frames) { for (int i = 0; i < frames; i++) game_step(in, DT); }
+static void step1(const Input *in, float dt) { Input p[GAME_MAX_PADS] = {{0}}; p[0] = *in; game_step(p, dt); }
+static void run(const Input *in, int frames) { for (int i = 0; i < frames; i++) step1(in, DT); }
 static Input none(void) { Input i = {0}; return i; }
 
 static void test_gravity_and_landing(void)
@@ -35,7 +36,7 @@ static void test_flap_rises_and_chain_pushes_down(void)
     for (int f = 0; f < 60 * 8; f++) {
         Input in = none();
         in.flap = (f % 8) == 0;
-        game_step(&in, DT);
+        step1(&in, DT);
         if (g_mouse.y < miny) miny = g_mouse.y;
         for (int i = 0; i < g_nsolids; i++) if (g_solids[i].t == T_CHAIN && g_solids[i].hit_on) chain_hit = 1;
     }
@@ -51,7 +52,7 @@ static void test_walk_into_pit_plunges_and_respawns(void)
     g_mouse.blink = 0;
     Input in = none(); in.dir = 1;
     int plunged = 0;
-    for (int f = 0; f < 60 * 5 && !plunged; f++) { game_step(&in, DT); if (g_mouse.state == S_PLUNGE) plunged = 1; }
+    for (int f = 0; f < 60 * 5 && !plunged; f++) { step1(&in, DT); if (g_mouse.state == S_PLUNGE) plunged = 1; }
     CHECK(plunged, "andar para o buraco deveria afundar na lava");
     Input idle = none();
     run(&idle, 60 * 4);
@@ -68,7 +69,7 @@ static void test_pop_both_falls_crashes_respawns(void)
     game_pop_one();
     CHECK(g_mouse.state == S_FALLING, "2º balão: deveria cair");
     int crashed = 0;
-    for (int f = 0; f < 60 * 3 && !crashed; f++) { game_step(&idle, DT); if (g_mouse.state == S_DOWN) crashed = 1; }
+    for (int f = 0; f < 60 * 3 && !crashed; f++) { step1(&idle, DT); if (g_mouse.state == S_DOWN) crashed = 1; }
     CHECK(crashed, "deveria bater no chão");
     run(&idle, 60 * 2);
     CHECK(g_mouse.state == S_ALIVE && g_mouse.balloons[0] && g_mouse.balloons[1], "deveria renascer com 2 balões");
@@ -80,7 +81,7 @@ static void test_dash_uses_and_recharges(void)
     Input idle = none();
     run(&idle, 60 * 2);
     Input d = none(); d.dash = 1;
-    game_step(&d, DT);
+    step1(&d, DT);
     CHECK(g_mouse.dashUsed, "dash deveria estar gasto");
     float vx = g_mouse.vx;
     CHECK(vx > 150, "dash horizontal deveria ser rápido (vx=%.1f)", vx);
@@ -95,7 +96,7 @@ static void test_wraparound(void)
     g_mouse.balloons[0] = g_mouse.balloons[1] = 1; g_mouse.blink = 0;
     Input in = none(); in.dir = -1;
     int wrapped = 0;
-    for (int f = 0; f < 120 && !wrapped; f++) { game_step(&in, DT); if (g_mouse.x > 200) wrapped = 1; }
+    for (int f = 0; f < 120 && !wrapped; f++) { step1(&in, DT); if (g_mouse.x > 200) wrapped = 1; }
     CHECK(wrapped, "sair pela esquerda deveria reaparecer pela direita (x=%.1f)", g_mouse.x);
 }
 
@@ -125,7 +126,7 @@ static void test_effects(void)
     /* bater asas solta 2 pozinhos */
     fx_clear();
     Input f = none(); f.flap = 1;
-    game_step(&f, DT);
+    step1(&f, DT);
     CHECK(g_nfx == 2, "bater asas deveria soltar 2 partículas (soltou %d)", g_nfx);
 
     /* nocaute: bate no chão -> 2 detritos que caem, quicam e somem */
@@ -133,7 +134,7 @@ static void test_effects(void)
     run(&idle, 60 * 2);
     game_pop_one(); game_pop_one();
     int saw = 0;
-    for (int fr = 0; fr < 60 * 3; fr++) { game_step(&idle, DT); if (g_ndebris == 2) saw = 1; }
+    for (int fr = 0; fr < 60 * 3; fr++) { step1(&idle, DT); if (g_ndebris == 2) saw = 1; }
     CHECK(saw, "bater no chão deveria soltar agulha e asa");
     run(&idle, 60 * 3);
     CHECK(g_ndebris == 0, "detritos deveriam sumir (restam %d)", g_ndebris);
@@ -143,10 +144,10 @@ static void test_effects(void)
     game_init(13);
     run(&idle, 60 * 2);
     Input d = none(); d.dash = 1;
-    game_step(&d, DT);
+    step1(&d, DT);
     CHECK(game_ring_frame(&g_mouse) == -1, "sem anel antes de recarregar");
     int frames[3] = { 0, 0, 0 };
-    for (int fr = 0; fr < 60 * 4; fr++) { game_step(&idle, DT); int k = game_ring_frame(&g_mouse); if (k >= 0) frames[k]++; }
+    for (int fr = 0; fr < 60 * 4; fr++) { step1(&idle, DT); int k = game_ring_frame(&g_mouse); if (k >= 0) frames[k]++; }
     CHECK(frames[0] > 0 && frames[1] > 0 && frames[2] > 0, "anel deveria passar pelos 3 quadros (%d %d %d)", frames[0], frames[1], frames[2]);
     CHECK(game_ring_frame(&g_mouse) == -1, "anel deveria terminar");
 
@@ -155,7 +156,7 @@ static void test_effects(void)
     g_mouse.x = 52; g_mouse.y = 205; g_mouse.blink = 0;
     fx_clear();
     int splash = 0;
-    for (int fr = 0; fr < 60 * 2; fr++) { game_step(&idle, DT); if (g_mouse.plopped && g_nfx >= 10) splash = 1; }
+    for (int fr = 0; fr < 60 * 2; fr++) { step1(&idle, DT); if (g_mouse.plopped && g_nfx >= 10) splash = 1; }
     CHECK(splash, "cair na lava deveria gerar respingo");
 }
 
@@ -169,7 +170,7 @@ static void test_fuzz(void)
             Input in = game_make_input((s >> 3) & 1, (s >> 4) & 1, ((s >> 5) & 3) == 0, ((s >> 7) & 3) == 0,
                                        ((s >> 9) & 7) == 0, ((s >> 12) & 31) == 0);
             if (((s >> 17) & 1023) == 0) game_pop_one();
-            game_step(&in, DT);
+            step1(&in, DT);
             if (g_nfx < 0 || g_nfx > MAX_FX || g_ndebris < 0 || g_ndebris > MAX_DEBRIS) { CHECK(0, "efeitos fora do limite (seed %u frame %d)", seed, f); return; }
             const Mouse *m = &g_mouse;
             if (!isfinite(m->x) || !isfinite(m->y) || !isfinite(m->vx) || !isfinite(m->vy)) { CHECK(0, "NaN/inf (seed %u frame %d)", seed, f); return; }

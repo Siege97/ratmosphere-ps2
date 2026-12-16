@@ -7,7 +7,9 @@ Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2
 - `src/sprites.c` — sprites do ratinho e dos balões gerados em código (sem arquivos de imagem)
 - `src/scenery.c` — cenário: tijolos, grama, espinhos (textura de fundo), lava, gosma e corrente (animados)
 - `src/effects.c` — partículas (poeira, estouro de balão, lava), anel de recarga do dash e detritos do nocaute
-- `src/main.c` — vídeo (gsKit) e controle (libpad)
+- `src/main.c` — vídeo (gsKit), HUD, menus e controle (libpad)
+- `src/font.c`, `src/font_atlas.c` — fonte 8x8 do jogo web (gerada por `tests/gen_font.js`)
+- `tests/softgs/` + `tests/render_screens.c` — roda o `main.c` de verdade sobre um GS por software e salva capturas (artefato `ratmosphere-screens` no CI)
 - `tests/` — testes da lógica, rodam no PC: `./tests/run.sh`
 - `assets/` — sprites e sons convertidos
 
@@ -23,17 +25,16 @@ O GitHub Actions (`.github/workflows/build.yml`) gera o `ratmosphere.elf` a cada
 
 Abra o `.elf` no PCSX2, ou no console real via ULaunchELF (pendrive / Free McBoot).
 
-## Controles (sandbox de física)
+## Controles (controles nas portas 1 e 2)
 
 | Botão | Ação |
 |---|---|
 | D-pad | mover / direção do dash (↑ e ↓ fazem dash vertical) |
-| X | bater asas |
-| Quadrado | dash |
-| Círculo | estourar um balão |
-| Triângulo | renascer |
-| Select | mostrar/esconder hitboxes |
-| Start | pausa |
+| X ou Círculo | bater asas |
+| Quadrado ou Triângulo | dash |
+| Start | iniciar, pausar, continuar ou reiniciar |
+| Select | tela inicial: entrar/sair do jogo; pausa e fim: voltar ao menu; jogando: mostrar hitboxes |
+| ↑ ↓ ← → | tela inicial: escolhem a linha e mudam jogadores, modo e tempo/vidas |
 
 Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = agulha/pés.
 
@@ -43,7 +44,8 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 2. [x] Sprites do ratinho e dos balões (texturas geradas em código)
    - [x] Cenário: fundo, gosma, corrente e lava animadas (idênticos ao jogo web, verificados em teste)
    - [x] Efeitos: partículas, anel de recarga do dash (com flash em silhueta), agulha e asa soltas no nocaute
-3. [x] Física e colisões (portadas de `web/`, 1 ratinho, com testes)
-4. [ ] Bots, pontuação, modos tempo/vidas
-5. [ ] Áudio (audsrv) e HUD/menus
-6. [ ] Multitap, até 4 jogadores
+3. [x] Física e colisões (portadas de `web/`, com testes)
+4. [x] Até 4 ratinhos, bots com a IA original, combate, pontuação, modos tempo/vidas, menu/pausa/fim, HUD e texto
+5. [ ] Áudio (audsrv)
+6. [ ] Multitap (hoje: portas 1 e 2)
+7. [ ] Tela cheia 4:3 e overscan (HUD em faixa própria)

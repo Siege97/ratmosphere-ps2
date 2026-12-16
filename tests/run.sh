@@ -1,12 +1,15 @@
 #!/bin/sh
 # Compila e roda os testes no PC (gcc/clang comum, sem PS2SDK):
-#  1) lógica do jogo (física, colisões)  2) sprites idênticos ao código original do jogo web (precisa de node)
+#  1) lógica do jogo (física, colisões, bots, combate, pontuação, modos, menu)  2) sprites idênticos ao código original do jogo web (precisa de node)
 set -e
 cd "$(dirname "$0")/.."
 CC="${CC:-gcc}"
 
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_sim_test tests/sim_test.c src/game.c src/effects.c -lm
 /tmp/ratmo_sim_test
+
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_match_test tests/match_test.c src/game.c src/effects.c -lm
+/tmp/ratmo_match_test
 
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_sprites tests/dump_sprites.c src/sprites.c -lm
 if command -v node >/dev/null 2>&1; then
@@ -45,3 +48,25 @@ if command -v node >/dev/null 2>&1; then
     echo "FALHOU: efeitos diferem do jogo web"; diff /tmp/ratmo_fx_c.txt /tmp/ratmo_fx_js.txt | head -20; exit 1
   fi
 fi
+
+# fonte: glifos idênticos aos do jogo web
+$CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_dump_font tests/dump_font.c src/font.c src/font_atlas.c
+if command -v node >/dev/null 2>&1; then
+  /tmp/ratmo_dump_font > /tmp/ratmo_font_c.txt
+  node tests/ref_font.js > /tmp/ratmo_font_js.txt
+  if diff -q /tmp/ratmo_font_c.txt /tmp/ratmo_font_js.txt >/dev/null; then
+    echo "fonte: identica ao jogo web ($(grep -c '^G ' /tmp/ratmo_font_c.txt) glifos)"
+  else
+    echo "FALHOU: fonte difere do jogo web"; diff /tmp/ratmo_font_c.txt /tmp/ratmo_font_js.txt | head -20; exit 1
+  fi
+fi
+
+# main.c de verdade (renomeado para game_main) sobre um GS por software: compila o desenho/controle e salva capturas de tela
+SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
+mkdir -p "$SHOTS"
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o \
+    src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c -lm
+/tmp/ratmo_render "$SHOTS" 0
+/tmp/ratmo_render "$SHOTS" 1
+echo "capturas de tela em $SHOTS"

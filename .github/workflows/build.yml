@@ -9,8 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Testes da lógica do jogo (no PC)
-        run: ./tests/run.sh
+      - name: Testes da lógica do jogo, sprites, cenário, efeitos, fonte e telas (no PC)
+        run: SHOTS_DIR=screens ./tests/run.sh
+      - name: Capturas de tela (main.c rodando sobre um GS por software)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ratmosphere-screens
+          path: screens/*.png
 
   build:
     runs-on: ubuntu-latest

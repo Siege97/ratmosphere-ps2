@@ -1,11 +1,14 @@
 /*
- * Ratmosphere PS2 - sandbox de física com sprites (gsKit + libpad).
- * A lógica vive em game.c e os sprites são gerados em sprites.c (ambos testados no PC);
- * aqui só há vídeo e controle. Fase em escala 2x: fundo pintado numa textura, lava/gosma/corrente animadas por quadro.
+ * Ratmosphere PS2 - vídeo (gsKit) e controles (libpad).
+ * Toda a lógica vive em game.c (física, bots, combate, pontuação, modos, menu) e os sprites, o cenário, os efeitos
+ * e a fonte são gerados em código (sprites.c, scenery.c, effects.c, font*.c); tudo isso é testado no PC contra o
+ * jogo web. Aqui só há desenho e leitura de controle. Cena em escala 2x.
  *
- * Controles:  D-pad = mover/direção do dash   X = bater asas   Quadrado = dash
- *             Círculo = estourar um balão     Triângulo = renascer
- *             Select = mostrar hitboxes       Start = pausa
+ * Controles (controles nas portas 1 e 2):
+ *   D-pad = mover / direção do dash     X ou O = bater asas     Quadrado ou Triângulo = dash (com ↑ ou ↓ = dash vertical)
+ *   Start = iniciar / pausar / continuar / reiniciar
+ *   Select = (tela inicial) entrar ou sair do jogo; (pausa e fim de partida) voltar ao menu; (jogando) mostrar hitboxes
+ *   Tela inicial: ↑ ↓ escolhem a linha, ← → mudam o valor
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,27 +24,32 @@
 #include "sprites.h"
 #include "scenery.h"
 #include "effects.h"
+#include "font.h"
 
 #define SCALE 2
+#define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
+#define HUD_DY 8                              /* o HUD do jogo web é uma faixa própria; aqui fica sobre o teto (provisório) */
 
-static char padBuf[256] __attribute__((aligned(64)));
+static char padBuf[NPADS][256] __attribute__((aligned(64)));
 
 static void init_pad(void)
 {
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
     padInit(0);
-    padPortOpen(0, 0, padBuf);
+    for (int p = 0; p < NPADS; p++) padPortOpen(p, 0, padBuf[p]);
 }
 
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
 
 static GSTEXTURE tex_mouse[NUM_LOOKS];
-static GSTEXTURE tex_sil[NUM_LOOKS];          /* silhuetas: flash do ratinho na recarga do dash */
-static GSTEXTURE tex_balloon;                 /* balões + tiles da corrente */
+static GSTEXTURE tex_sil;                     /* silhueta branca: flash do ratinho na recarga do dash (tingida por cor de vértice) */
+static GSTEXTURE tex_balloon;                 /* balões + tiles da corrente + detritos */
 static GSTEXTURE tex_bg;                      /* tijolos, grama e espinhos */
-#define ACTIVE_LOOKS 1                        /* só o azul por enquanto (VRAM); sobe para 4 com o multitap */
-static int cur_alpha = 0x80;                 /* 0x80 = opaco; 0x40 = 50% (piscada de proteção) */
+static GSTEXTURE tex_font;                    /* glifos 8x8 brancos */
+static uint32_t sil_white[ATLAS_W * ATLAS_H] __attribute__((aligned(128)));
+static int cur_alpha = 0x80;                  /* 0x80 = opaco; 0x40 = 50% (piscada de proteção) */
+static int cur_tint = -1;                     /* -1 = sem tintura; senão 0xRRGGBB (a textura precisa ser branca) */
 
 static void upload_texture(GSGLOBAL *gs, GSTEXTURE *t, void *mem, int w, int h)
 {
@@ -67,15 +75,6 @@ static void rect(const View *v, float x, float y, float w, float h, u32 rgb)
         1, GS_SETREG_RGBAQ((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, cur_alpha, 0x00));
 }
 
-/* retângulo recortado à tela do jogo (as plataformas do chão passam das bordas) */
-static void rect_clip(const View *v, float x, float y, float w, float h, u32 rgb)
-{
-    float x1 = x + w;
-    if (x < 0) x = 0;
-    if (x1 > SCR_W) x1 = SCR_W;
-    rect(v, x, y, x1 - x, h, rgb);
-}
-
 static void outline(const View *v, float x, float y, float w, float h, u32 rgb)
 {
     rect(v, x, y, w, 1, rgb);
@@ -92,10 +91,12 @@ static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w
     const float cy0 = fmaxf(y, 0), cy1 = fminf(y + h, SCR_H);
     if (cx1 <= cx0 || cy1 <= cy0) return;
     const float a0 = (cx0 - x) / w, a1 = (cx1 - x) / w, b0 = (cy0 - y) / h, b1 = (cy1 - y) / h;
+    int tr = 0x80, tg = 0x80, tb = 0x80;                     /* GS: cor = textura * vértice / 0x80, então 0x80 = sem alteração */
+    if (cur_tint >= 0) { tr = ((cur_tint >> 16) & 0xFF) / 2; tg = ((cur_tint >> 8) & 0xFF) / 2; tb = (cur_tint & 0xFF) / 2; }
     gsKit_prim_sprite_texture(v->gs, (GSTEXTURE *)t,
         v->ox + cx0 * SCALE, v->oy + cy0 * SCALE, u0 + (u1 - u0) * a0, v0 + (v1 - v0) * b0,
         v->ox + cx1 * SCALE, v->oy + cy1 * SCALE, u0 + (u1 - u0) * a1, v0 + (v1 - v0) * b1,
-        1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, cur_alpha, 0x00));
+        1, GS_SETREG_RGBAQ(tr, tg, tb, cur_alpha, 0x00));
 }
 
 /* ponte entre o cenário (scenery.c) e o GS: retângulo da paleta com opacidade 0..1 */
@@ -107,6 +108,33 @@ static void scenery_fill(void *ctx, int x, int y, int w, int h, int pal, double 
     cur_alpha = saved;
 }
 
+/* ---------- texto (fonte 8x8 do jogo web; px = 8 ou 16 = tamanho da letra) ---------- */
+static void draw_text(const View *v, const char *s, float x, float y, int px, int pal)
+{
+    cur_tint = (int)sprites_pal_rgb(pal);
+    const float x0 = jsr(x), y0 = jsr(y);
+    for (int i = 0; s[i]; i++) {
+        int u, w;
+        if (font_cell(s[i], &u, &w))
+            tsprite(v, &tex_font, x0 + i * (px + 1), y0, (float)px, (float)px, (float)u, (float)w, (float)(u + 8), (float)(w + 8));
+    }
+    cur_tint = -1;
+}
+
+static void draw_text_c(const View *v, const char *s, float y, int px, int pal)
+{
+    draw_text(v, s, jsr((SCR_W - font_text_w(s, px)) / 2.0f), y, px, pal);
+}
+
+/* ratinho miniatura (10x6, parte do corpo do quadro "meio") do HUD e do ranking */
+static void mini_mouse(const View *v, int look, float x, float y)
+{
+    int cx, cy;
+    sprites_frame_cell(WING_MID, 0, EYES_OPEN, 0, &cx, &cy);
+    tsprite(v, &tex_mouse[look], x, y, 10, 6, (float)(cx + 8 + 2), (float)(cy + 6 + 1), (float)(cx + 8 + 12), (float)(cy + 6 + 7));
+}
+
+/* ---------- cena ---------- */
 static void draw_background(const View *v)
 {
     tsprite(v, &tex_bg, 0, 0, SCR_W, SCR_H, 0, 0, SCR_W, SCR_H);
@@ -147,8 +175,8 @@ static void line_px(const View *v, int x0, int y0, int x1, int y1, u32 rgb)
 /* ratinho desenhado com o ponto de referência em x (permite repetir do outro lado da tela) */
 static void draw_mouse_at(const View *v, const Mouse *m, float x)
 {
-    if (m->state == S_GONE) return;
-    const int look = 0;
+    if (m->state == S_GONE || m->state == S_OUT) return;
+    const int look = m->look;
     const int hx = (int)jsr(x + 4), hy = (int)jsr(m->y + 1);       /* ANCH = 1 */
 
     if (m->state == S_ALIVE) {
@@ -182,21 +210,23 @@ static void draw_mouse_at(const View *v, const Mouse *m, float x)
         }
     } else {
         const float top = jsr(m->y) - SPR_BY;
-        const GSTEXTURE *tex = game_ring_frame(m) == 2 ? &tex_sil[look] : &tex_mouse[look];   /* 3º quadro do anel: silhueta */
-        tsprite(v, tex, left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
+        if (game_ring_frame(m) == 2) {                             /* 3º quadro do anel: silhueta na cor do corpo */
+            cur_tint = (int)sprites_pal_rgb(sprites_body_color(look));
+            tsprite(v, &tex_sil, left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
+            cur_tint = -1;
+        } else tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
     }
 }
 
-static void draw_mouse(const View *v, int show_hitbox)
+static void draw_mouse(const View *v, const Mouse *m, int show_hitbox)
 {
-    const Mouse *m = &g_mouse;
     cur_alpha = (m->blink > 0 && ((int)floorf(m->blink * 16)) % 2 == 0) ? 0x40 : 0x80;   /* piscada: 50% */
     draw_mouse_at(v, m, m->x);
     if (m->x + 4 < 30) draw_mouse_at(v, m, m->x + SCR_W);
     else if (m->x + 4 > SCR_W - 30) draw_mouse_at(v, m, m->x - SCR_W);
     cur_alpha = 0x80;
 
-    if (show_hitbox && m->state != S_GONE) {
+    if (show_hitbox && m->state != S_GONE && m->state != S_OUT) {
         Rect hit[3];
         const int n = game_rects(m, 0, hit);
         for (int k = 0; k < n; k++)
@@ -206,6 +236,19 @@ static void draw_mouse(const View *v, int show_hitbox)
             outline(v, ax, m->y + 6, 11, 2, 0xFF004D);
         }
     }
+}
+
+/* quem está na lava fica atrás dela; bots por baixo, humanos por cima (como no jogo web) */
+static void draw_mice(const View *v, int plunging, int show_hitbox)
+{
+    const int n = game_nactive();
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < n; i++) {
+            const Mouse *m = &g_mice[i];
+            if (plunging) { if (pass == 0 && m->state == S_PLUNGE) draw_mouse(v, m, show_hitbox); continue; }
+            if (m->state == S_PLUNGE || (pass == 0) != (m->ctl < 0)) continue;
+            draw_mouse(v, m, show_hitbox);
+        }
 }
 
 /* agulha e asa soltas no nocaute: quadrilátero girado (a ordem dos vértices é a de uma tira de triângulos: TL, TR, BL, BR) */
@@ -228,24 +271,148 @@ static void draw_debris(const View *v)
     }
 }
 
-static void draw_ring(const View *v)
+static void draw_rings(const View *v)
 {
-    const Mouse *m = &g_mouse;
-    const int k = game_ring_frame(m);
-    if (k < 0 || m->state == S_GONE) return;
-    fx_ring_draw(scenery_fill, (void *)v, (int)jsr(m->x + 4), (int)jsr(m->y + 4), k, sprites_body_color(0));
+    for (int i = 0; i < game_nactive(); i++) {
+        const Mouse *m = &g_mice[i];
+        const int k = game_ring_frame(m);
+        if (k < 0 || m->state == S_GONE || m->state == S_OUT) continue;
+        fx_ring_draw(scenery_fill, (void *)v, (int)jsr(m->x + 4), (int)jsr(m->y + 4), k, sprites_body_color(m->look));
+    }
 }
 
-static void draw_hud(const View *v, int paused)
+static void draw_popups(const View *v)                             /* "+1" sobe e some em cima de quem pontuou */
 {
-    const Mouse *m = &g_mouse;
-    rect(v, 4, 12, 6, 4, m->dashUsed ? 0x5F574F : 0x00E436);                      /* dash pronto */
-    rect(v, 14, 12, 4, 4, m->balloons[0] ? 0xFF004D : 0x5F574F);
-    rect(v, 20, 12, 4, 4, m->balloons[1] ? 0xFF004D : 0x5F574F);
-    if (paused) {
-        rect(v, 120, 100, 6, 16, 0xFFF1E8);
-        rect(v, 130, 100, 6, 16, 0xFFF1E8);
+    for (int i = 0; i < g_npopups; i++) {
+        const Mouse *m = &g_mice[g_popups[i].mouse];
+        const float t = g_popups[i].t, a = fminf(1.0f, 2 * (1 - t));
+        cur_alpha = (int)(a * 0x80 + 0.5f);
+        draw_text(v, "+1", m->x - 3, m->y - 20 - t * 10, 8, 10);
+        cur_alpha = 0x80;
     }
+}
+
+/* contagem final tremulante: 10 -> 1 (os últimos 10 s do modo tempo) */
+static void draw_countdown(const View *v)
+{
+    if (g_phase != PH_PLAY || g_opts.mode != MODE_TIME || g_matchT <= 0 || g_matchT > 10) return;
+    char s[8];
+    snprintf(s, sizeof s, "%d", (int)ceilf(g_matchT));
+    const float fr = 1 - (g_matchT - floorf(g_matchT)), amp = 0.5f + (1 - g_matchT / 10) * 2;
+    const float ox = jsr((game_rndf() - 0.5f) * 2 * amp), oy = jsr((game_rndf() - 0.5f) * 2 * amp);
+    const int px = 16 + (int)jsr(fr * 4);
+    cur_alpha = 96;
+    draw_text(v, s, jsr((SCR_W - font_text_w(s, px)) / 2.0f) + ox, jsr(SCR_H / 2.0f - px / 2.0f) + oy, px, 7);
+    cur_alpha = 0x80;
+}
+
+/* ---------- HUD (faixa sobre o teto, entre a corrente e os espinhos) ---------- */
+static void draw_heart(const View *v, int x, int y)
+{
+    static const char *H[6] = { ".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..." };
+    for (int r = 0; r < 6; r++)
+        for (int c = 0; c < 7; c++)
+            if (H[r][c] == 'X') rect(v, (float)(x + c), (float)(y + r), 1, 1, sprites_pal_rgb((r == 1 && c == 1) ? 14 : 8));
+}
+
+static void draw_hud(const View *v)
+{
+    cur_alpha = 96;
+    rect(v, 0, HUD_DY, SCR_W, 13, sprites_pal_rgb(0));
+    cur_alpha = 0x80;
+    if (g_opts.mode == MODE_TIME) {
+        const int t = g_matchT > 0 ? (int)ceilf(g_matchT) : 0;
+        char ts[24];
+        snprintf(ts, sizeof ts, "%d:%02d", t / 60, t % 60);
+        const int low = t <= 10 && g_phase == PH_PLAY && ((int)floorf(g_clock * 3)) % 2 == 0;
+        draw_text(v, ts, 5, 4 + HUD_DY, 8, low ? 8 : 7);
+    } else draw_text(v, "VIDAS", 3, 4 + HUD_DY, 8, 13);
+    for (int i = 0; i < game_nactive(); i++) {
+        const Mouse *m = &g_mice[i];
+        const int x0 = 50 + i * 52;
+        char s[8];
+        cur_alpha = m->state == S_OUT ? 38 : 0x80;
+        mini_mouse(v, m->look, (float)x0, (float)(5 + HUD_DY));
+        if (g_opts.mode == MODE_TIME) {
+            snprintf(s, sizeof s, "%d", m->score);
+            draw_text(v, s, (float)(x0 + 14), 4 + HUD_DY, 8, 10);
+        } else {
+            draw_heart(v, x0 + 14, 5 + HUD_DY);
+            snprintf(s, sizeof s, "%d", m->lives);
+            draw_text(v, s, (float)(x0 + 24), 4 + HUD_DY, 8, 7);
+        }
+        cur_alpha = 0x80;
+        if (m->ctl >= 0) rect(v, (float)x0, 12 + HUD_DY, 10, 1, sprites_pal_rgb(10));   /* sublinhado: humano */
+    }
+}
+
+/* ---------- telas: início, pausa e fim de partida ---------- */
+static void draw_overlay(const View *v)
+{
+    cur_alpha = 92;                                                /* 72% de preto sobre o jogo */
+    rect(v, 0, 0, SCR_W, SCR_H, sprites_pal_rgb(0));
+    cur_alpha = 0x80;
+    const int blink_on = ((int)floorf(g_clock * 2)) % 2 == 0;
+    char s[96];
+
+    if (g_phase == PH_TITLE) {
+        for (int sl = 0; sl < game_nactive(); sl++) {              /* ratinho de cada vaga ativa, com a origem do controle */
+            const Mouse *m = &g_mice[sl];
+            const int cx = 32 + sl * 64;
+            int fx, fy;
+            sprites_frame_cell(WING_MID, 0, EYES_OPEN, 0, &fx, &fy);
+            tsprite(v, &tex_mouse[m->look], (float)(cx - 32), 34 + jsr(sinf(g_clock * 3 + sl) * 2), 48, 40,
+                    (float)fx, (float)fy, (float)(fx + SPR_CW), (float)(fy + SPR_CH));
+            if (m->ctl < 0) snprintf(s, sizeof s, "BOT"); else snprintf(s, sizeof s, "PAD %d", m->ctl + 1);
+            draw_text(v, s, (float)(cx - (int)jsr(font_text_w(s, 8) / 2.0f)), 27, 8, m->ctl < 0 ? 13 : 7);
+        }
+        const char *T = "RATMOSPHERE";                             /* letras ondulando com atraso entre si */
+        const int tx = (int)jsr((SCR_W - font_text_w(T, 16)) / 2.0f);
+        for (int i = 0; T[i]; i++) {
+            char ch[2] = { T[i], 0 };
+            const float lx = (float)(tx + i * 17), ly = 86 + jsr(sinf(g_clock * 3 - i * 0.55f) * 4);
+            draw_text(v, ch, lx, ly + 2, 16, 8);
+            draw_text(v, ch, lx, ly, 16, 10);
+        }
+        char rows[3][40];
+        const int n = g_opts.bots + 1;
+        snprintf(rows[0], sizeof rows[0], "%d %s", n, n == 1 ? "JOGADOR" : "JOGADORES");
+        snprintf(rows[1], sizeof rows[1], "MODO %s", g_opts.mode == MODE_TIME ? "TEMPO" : "VIDAS");
+        if (g_opts.mode == MODE_TIME) snprintf(rows[2], sizeof rows[2], "%d MIN", g_opts.minutes);
+        else snprintf(rows[2], sizeof rows[2], "%d VIDAS", g_opts.lives);
+        for (int i = 0; i < 3; i++) {
+            snprintf(s, sizeof s, "<  %.30s  >", rows[i]);
+            draw_text_c(v, s, (float)(130 + i * 16), 8, i == g_menu_row ? 10 : 13);
+        }
+        if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 186, 8, 7);
+        draw_text_c(v, "SELECT ENTRA OU SAI", 204, 8, 13);
+    } else if (g_phase == PH_PAUSED) {
+        draw_text_c(v, "PAUSADO", 84, 16, 10);
+        draw_text_c(v, "START CONTINUA", 116, 8, 7);
+        draw_text_c(v, "SELECT VOLTA AO MENU", 132, 8, 13);
+    } else {
+        draw_text_c(v, g_over_title, 34, 8, 7);
+        draw_text_c(v, g_over_msg, 52, 16, strstr(g_over_msg, "VENCEU") ? 11 : (strstr(g_over_msg, "PERDEU") || strstr(g_over_msg, "BOTS") ? 8 : 10));
+        for (int i = 0; i < g_nresults; i++) {
+            const Result *r = &g_results[i];
+            const float y = (float)(94 + i * 16);
+            const int col = r->me ? 10 : 7;
+            mini_mouse(v, r->look, 64, y + 1);
+            draw_text(v, GAME_COLOR_NAMES[r->look], 82, y, 8, col);
+            snprintf(s, sizeof s, "%d", r->val);
+            draw_text(v, s, (float)(196 - font_text_w(s, 8)), y, 8, col);
+        }
+        if (g_overT > 0.6f && blink_on) draw_text_c(v, "START REINICIA", 176, 8, 7);
+        draw_text_c(v, "SELECT VOLTA AO MENU", 192, 8, 13);
+    }
+}
+
+/* ---------- controle ---------- */
+static u16 pad_buttons(int port)
+{
+    struct padButtonStatus st;
+    if (padGetState(port, 0) == PAD_STATE_STABLE && padRead(port, 0, &st)) return 0xFFFF ^ st.btns;
+    return 0;                                                      /* desconectado: sem botões */
 }
 
 int main(void)
@@ -264,13 +431,15 @@ int main(void)
 
     sprites_build();
     scenery_build();                                               /* fundo + tiles da corrente (depois de sprites_build) */
+    font_build();
+    for (int i = 0; i < ATLAS_W * ATLAS_H; i++)                    /* silhueta branca: a cor sai da tintura por vértice */
+        sil_white[i] = (g_mouse_sil[0][i] & 0xFF000000u) ? 0x80FFFFFFu : 0;
     FlushCache(0);
-    for (int i = 0; i < ACTIVE_LOOKS; i++) {
-        upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
-        upload_texture(gs, &tex_sil[i], g_mouse_sil[i], ATLAS_W, ATLAS_H);
-    }
+    for (int i = 0; i < NUM_LOOKS; i++) upload_texture(gs, &tex_mouse[i], g_mouse_atlas[i], ATLAS_W, ATLAS_H);
+    upload_texture(gs, &tex_sil, sil_white, ATLAS_W, ATLAS_H);
     upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
     upload_texture(gs, &tex_bg, g_bg_tex, BG_TEX_W, BG_TEX_H);
+    upload_texture(gs, &tex_font, g_font_atlas, FONT_ATLAS_W, FONT_ATLAS_H);
 
     gsKit_mode_switch(gs, GS_ONESHOT);
 
@@ -278,44 +447,60 @@ int main(void)
     const float dt = gs->Mode == GS_MODE_PAL ? 1.0f / 50.0f : 1.0f / 60.0f;
 
     game_init(0x2F6E2B1u);
+    g_opts.bots = 1; g_opts.mode = MODE_TIME; g_opts.minutes = 2; g_opts.lives = 3;    /* padrões do jogo web */
+    for (int i = 0; i < GAME_MAX_MICE; i++) g_mice[i].ctl = -1;                        /* começa tudo bot: Start / Select dão o controle */
+    game_to_title();
 
-    u16 prev = 0;
-    int paused = 0, show_hitbox = 0;
+    u16 prev[NPADS] = { 0 };
+    int show_hitbox = 0;
 
     for (;;) {
-        u16 btn = 0;
-        struct padButtonStatus pad;
-        if (padGetState(0, 0) == PAD_STATE_STABLE && padRead(0, 0, &pad))
-            btn = 0xFFFF ^ pad.btns;
-        const u16 edge = btn & ~prev;
-        prev = btn;
+        Input pads[GAME_MAX_PADS];
+        memset(pads, 0, sizeof pads);
+        for (int p = 0; p < NPADS; p++) {
+            const u16 btn = pad_buttons(p);
+            const u16 edge = btn & ~prev[p];
+            prev[p] = btn;
 
-        if (edge & PAD_START) paused = !paused;
-        if (edge & PAD_SELECT) show_hitbox = !show_hitbox;
-        if (edge & PAD_TRIANGLE) game_respawn();
-        if (edge & PAD_CIRCLE) game_pop_one();
-        if (!paused) {
-            Input in = game_make_input(!!(btn & PAD_LEFT), !!(btn & PAD_RIGHT), !!(btn & PAD_UP), !!(btn & PAD_DOWN),
-                                       !!(edge & PAD_CROSS), !!(edge & PAD_SQUARE));
-            game_step(&in, dt);
+            if (edge & PAD_START) game_handle_start(p);
+            if (edge & PAD_SELECT) {
+                if (g_phase == PH_TITLE) game_toggle_join(p);
+                else if (g_phase == PH_PAUSED || g_phase == PH_OVER) game_to_title();
+                else show_hitbox = !show_hitbox;
+            }
+            if (g_phase == PH_TITLE) {
+                if (edge & PAD_UP) game_menu_move(-1);
+                if (edge & PAD_DOWN) game_menu_move(+1);
+                if (edge & PAD_LEFT) game_menu_change(-1);
+                if (edge & PAD_RIGHT) game_menu_change(+1);
+            }
+            int slot = game_pad_slot(p);
+            if (slot < 0) slot = 0;
+            pads[p] = game_make_input_for(slot, !!(btn & PAD_LEFT), !!(btn & PAD_RIGHT), !!(btn & PAD_UP), !!(btn & PAD_DOWN),
+                                          !!(edge & (PAD_CROSS | PAD_CIRCLE)), !!(edge & (PAD_SQUARE | PAD_TRIANGLE)));
         }
+        if (g_phase == PH_PLAY) game_step(pads, dt);
+        else game_idle(dt);
 
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
-        View sv = v;                                                       /* a cena treme quando o ratinho bate no chão */
+        View sv = v;                                                       /* a cena treme quando alguém bate no chão */
         if (g_shake > 0) {
             sv.ox += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
             sv.oy += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
         }
         draw_background(&sv);
-        if (g_mouse.state == S_PLUNGE) draw_mouse(&sv, show_hitbox);       /* quem cai fica atrás da lava */
+        if (g_phase != PH_TITLE) draw_mice(&sv, 1, show_hitbox);           /* quem cai na lava fica atrás dela */
         draw_lava(&sv);
         draw_chains(&sv);
         draw_slime(&sv);
-        if (g_mouse.state != S_PLUNGE) draw_mouse(&sv, show_hitbox);
+        if (g_phase != PH_TITLE) draw_mice(&sv, 0, show_hitbox);
         draw_debris(&sv);
-        draw_ring(&sv);
+        draw_rings(&sv);
+        draw_popups(&sv);
         fx_draw(scenery_fill, &sv);                                        /* partículas por cima de tudo */
-        draw_hud(&v, paused);
+        if (g_phase != PH_PLAY) draw_overlay(&v);
+        draw_countdown(&v);
+        draw_hud(&v);
 
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);

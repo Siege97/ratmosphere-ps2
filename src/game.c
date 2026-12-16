@@ -3,6 +3,7 @@
 #include "effects.h"
 #include <math.h>
 #include <string.h>
+#include <stdio.h>
 
 #define ANCH 1
 #define ROPE 2.0f
@@ -45,9 +46,22 @@ enum { WING_MID_ = 0, WING_UP_ = 1, WING_DOWN_ = 2 };   /* mesma ordem de sprite
 Solid g_solids[MAX_SOLIDS];
 int g_nsolids;
 Solid g_pits[2];
-Mouse g_mouse;
+Mouse g_mice[GAME_MAX_MICE];
 float g_clock;
 float g_shake;
+
+Phase g_phase = PH_PLAY;
+Opts g_opts = { 0, MODE_TIME, 5, 3 };
+float g_matchT, g_simT, g_overT;
+int g_menu_row;
+Result g_results[GAME_MAX_MICE];
+int g_nresults;
+char g_over_title[32], g_over_msg[40];
+Popup g_popups[8];
+int g_npopups;
+const char *const GAME_COLOR_NAMES[GAME_MAX_MICE] = { "AZUL", "ROSA", "LARANJA", "VERDE" };
+static const int TIMES[4] = { 1, 2, 3, 5 };      /* durações da partida (min) */
+static const int LIVES_OPT[4] = { 3, 5, 7, 9 };  /* vidas por ratinho */
 
 static unsigned rng_state = 2463534242u;
 static float rndf(void)
@@ -72,7 +86,7 @@ static void add(float x, float y, float w, float h, SolidType t)
 
 typedef struct { float x, y; } Spawn;
 static Spawn spawns[8];
-static int nspawns, spawn_hist[2] = { -1, -1 };
+static int nspawns;
 
 static void build_level(void)
 {
@@ -173,22 +187,60 @@ static int overlaps(const Mouse *m, const Rect *r, const Solid *sd, float pad)
 }
 
 /* ---------- ciclo de vida ---------- */
-void game_respawn(void)
-{
-    Mouse *m = &g_mouse;
-    int ok[8], nok = 0;
-    for (int i = 0; i < nspawns; i++)
-        if (!(spawn_hist[0] == i && spawn_hist[1] == i)) ok[nok++] = i;   /* no máx. 2x seguidas no mesmo ponto */
-    int pick = ok[(int)(rndf() * nok) % nok];
-    spawn_hist[1] = spawn_hist[0]; spawn_hist[0] = pick;
+static const int BC_OF[GAME_MAX_MICE] = { 8, 12, 14, 10 };          /* cor dos balões de cada vaga */
+static const float AI_T0[GAME_MAX_MICE] = { 0.2f, 0.0f, 0.8f, 0.4f };
+static const float AI_TGT0[GAME_MAX_MICE] = { 130, 130, 135, 120 };
 
-    memset(m, 0, sizeof *m);
-    m->x = spawns[pick].x; m->y = spawns[pick].y;
+int game_nactive(void) { return g_opts.bots + 1; }
+
+static int pick_spawn(const Mouse *m)
+{
+    int ok[8], nok = 0, free_[8], nfree = 0;
+    for (int i = 0; i < nspawns; i++)
+        if (!(m->hist[0] == i && m->hist[1] == i)) ok[nok++] = i;       /* no máx. 2x seguidas no mesmo ponto */
+    for (int k = 0; k < nok; k++) {                                       /* prefere pontos sem ninguém em cima */
+        const int i = ok[k];
+        int busy = 0;
+        for (int j = 0; j < GAME_MAX_MICE; j++) {
+            const Mouse *o = &g_mice[j];
+            if (o != m && o->state == S_ALIVE && fabsf(o->x - spawns[i].x) < 24 && fabsf(o->y - spawns[i].y) < 24) busy = 1;
+        }
+        if (!busy) free_[nfree++] = i;
+    }
+    if (nfree) return free_[(int)(rndf() * nfree) % nfree];
+    return ok[(int)(rndf() * nok) % nok];
+}
+
+static void respawn(Mouse *m)
+{
+    if (m->out) { m->state = S_OUT; m->balloons[0] = m->balloons[1] = 0; return; }
+    m->chainHeat = 0;
+    const int pick = pick_spawn(m);
+    m->hist[1] = m->hist[0]; m->hist[0] = pick;
+    m->x = spawns[pick].x; m->y = spawns[pick].y; m->vx = 0; m->vy = 0;
     m->facing = m->x < SCR_W / 2 - 4 ? 1 : -1;
-    m->state = S_ALIVE;
-    m->balloons[0] = m->balloons[1] = 1;
+    m->state = S_ALIVE; m->balloons[0] = m->balloons[1] = 1; m->cen = 0;
+    m->grounded = 0; m->flapT = 0; m->flapCd = 0; m->stabCd = 0; m->downT = 0;
     m->blink = 1.2f;
-    m->bc = 8;
+    m->ba_cl = m->ba_cd = m->ba_pl = m->ba_pd = 0;
+    m->ring_on = 0; m->plopped = 0;
+}
+
+void game_respawn(void) { respawn(&g_mice[0]); }
+
+static void reset_all(void)
+{
+    fx_clear();
+    g_npopups = 0;
+    g_matchT = (float)(g_opts.minutes * 60);
+    g_simT = 0;
+    for (int i = 0; i < GAME_MAX_MICE; i++) g_mice[i].state = S_GONE;    /* ninguém ocupa nenhum ponto ao sortear */
+    for (int i = 0; i < GAME_MAX_MICE; i++) {
+        Mouse *m = &g_mice[i];
+        m->score = 0; m->lives = g_opts.lives; m->out = 0; m->lastAtk = -1;
+        respawn(m);
+    }
+    if (g_phase == PH_OVER) g_phase = PH_PLAY;
 }
 
 void game_init(unsigned seed)
@@ -196,10 +248,92 @@ void game_init(unsigned seed)
     if (seed) rng_state = seed;
     g_clock = 0;
     g_shake = 0;
-    fx_clear();
-    spawn_hist[0] = spawn_hist[1] = -1;
+    g_overT = 0;
+    g_menu_row = 0;
+    g_phase = PH_PLAY;
+    g_opts.bots = 0; g_opts.mode = MODE_TIME; g_opts.minutes = 5; g_opts.lives = 3;
     build_level();
-    game_respawn();
+    for (int i = 0; i < GAME_MAX_MICE; i++) {
+        Mouse *m = &g_mice[i];
+        memset(m, 0, sizeof *m);
+        m->look = i; m->bc = BC_OF[i];
+        m->ctl = i == 0 ? 0 : -1;
+        m->lastAtk = -1;
+        m->aiT = AI_T0[i]; m->aiTgt = AI_TGT0[i];
+        m->hist[0] = m->hist[1] = -1;
+    }
+    reset_all();
+}
+
+/* ---------- pontuação e fim de partida ---------- */
+static int humans_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < game_nactive(); i++) if (g_mice[i].ctl >= 0) n++;
+    return n;
+}
+
+/* modo tempo: quem acertou por último (nos últimos 8 s) ganha 1 ponto; modo vidas: cada queda custa 1 vida */
+static void on_death(Mouse *m)
+{
+    if (g_opts.mode == MODE_LIVES) {
+        if (--m->lives <= 0) { m->lives = 0; m->out = 1; }
+        m->lastAtk = -1;
+        return;
+    }
+    if (m->lastAtk >= 0 && &g_mice[m->lastAtk] != m && g_simT - m->lastAtkT < 8) {
+        Mouse *a = &g_mice[m->lastAtk];
+        a->score++;
+        if (g_npopups < 8) { g_popups[g_npopups].mouse = m->lastAtk; g_popups[g_npopups].t = 0; g_npopups++; }
+    }
+    m->lastAtk = -1;
+}
+
+static void make_results(int lives)
+{
+    const int n = game_nactive();
+    g_nresults = n;
+    for (int i = 0; i < n; i++) {
+        g_results[i].look = g_mice[i].look;
+        g_results[i].val = lives ? g_mice[i].lives : g_mice[i].score;
+        g_results[i].me = g_mice[i].ctl >= 0;
+    }
+    for (int i = 1; i < n; i++) {                       /* ordena por valor (decrescente), estável */
+        const Result r = g_results[i];
+        int j = i - 1;
+        while (j >= 0 && g_results[j].val < r.val) { g_results[j + 1] = g_results[j]; j--; }
+        g_results[j + 1] = r;
+    }
+}
+
+static void end_match(void)                             /* modo tempo */
+{
+    g_matchT = 0; g_phase = PH_OVER; g_overT = 0;
+    snprintf(g_over_title, sizeof g_over_title, "TEMPO ESGOTADO");
+    make_results(0);
+    int tops = 0;
+    for (int i = 0; i < g_nresults; i++) if (g_results[i].val == g_results[0].val) tops++;
+    if (tops > 1) snprintf(g_over_msg, sizeof g_over_msg, "EMPATE!");
+    else snprintf(g_over_msg, sizeof g_over_msg, "%s VENCEU!", GAME_COLOR_NAMES[g_results[0].look]);
+}
+
+static void check_lives_end(void)                       /* modo vidas */
+{
+    const int act = game_nactive();
+    int alive = 0, humans_alive = 0, last = -1;
+    for (int i = 0; i < act; i++)
+        if (g_mice[i].state != S_OUT) { alive++; last = i; if (g_mice[i].ctl >= 0) humans_alive++; }
+    if (humans_alive > 0 && (alive > 1 || act == 1)) return;
+    g_phase = PH_OVER; g_overT = 0;
+    snprintf(g_over_title, sizeof g_over_title, "FIM DE PARTIDA");
+    make_results(1);
+    if (alive == 1) snprintf(g_over_msg, sizeof g_over_msg, "%s VENCEU!", GAME_COLOR_NAMES[g_mice[last].look]);
+    else if (alive == 0) snprintf(g_over_msg, sizeof g_over_msg, "EMPATE!");
+    else if (humans_count() == 1) {
+        int h = 0;
+        for (int i = 0; i < act; i++) if (g_mice[i].ctl >= 0) h = i;
+        snprintf(g_over_msg, sizeof g_over_msg, "%s PERDEU", GAME_COLOR_NAMES[g_mice[h].look]);
+    } else snprintf(g_over_msg, sizeof g_over_msg, "BOTS VENCERAM");
 }
 
 static void pop_balloon(Mouse *m, int i)
@@ -235,7 +369,7 @@ static void do_flap(Mouse *m, int dir, int nb)
     fx_puff(m->x + 3, m->y + 7, 2, 8, 1);
 }
 
-Input game_make_input(int left, int right, int up, int down, int flap_edge, int dash_edge)
+Input game_make_input_for(int slot, int left, int right, int up, int down, int flap_edge, int dash_edge)
 {
     Input in;
     memset(&in, 0, sizeof in);
@@ -244,9 +378,14 @@ Input game_make_input(int left, int right, int up, int down, int flap_edge, int 
     if (dash_edge) {
         if (down) in.dashY = 1;
         else if (up) in.dashU = 1;
-        else in.dash = in.dir ? in.dir : g_mouse.facing;
+        else in.dash = in.dir ? in.dir : g_mice[slot].facing;
     }
     return in;
+}
+
+Input game_make_input(int left, int right, int up, int down, int flap_edge, int dash_edge)
+{
+    return game_make_input_for(0, left, right, up, down, flap_edge, dash_edge);
 }
 
 int game_chain_dy(const Solid *c)
@@ -264,7 +403,8 @@ typedef struct { int si, ri; } Pend;
 static void step_mouse(Mouse *m, const Input *inp, float dt)
 {
     if (m->chainHeat > 0) m->chainHeat = fmaxf(0, m->chainHeat - dt * P_CHAIN_COOL);
-    if (m->state == S_GONE || m->state == S_DOWN) { m->downT -= dt; if (m->downT <= 0) game_respawn(); return; }
+    if (m->state == S_OUT) return;
+    if (m->state == S_GONE || m->state == S_DOWN) { m->downT -= dt; if (m->downT <= 0) respawn(m); return; }
     if (m->state == S_PLUNGE) {
         m->vy = fminf(m->vy + P_GRAVITY * dt, 50);
         m->y += m->vy * dt;
@@ -290,9 +430,11 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     }
 
     if (m->blink > 0) m->blink -= dt;
+    if (m->stabCd > 0) m->stabCd -= dt;
     if (m->dashCd > 0) m->dashCd -= dt;
     if (m->dashUsed && m->dashCd <= 0 && m->dashT <= 0 && m->grounded && m->state == S_ALIVE) recharge_dash(m);
     if (m->dashUsed && m->state == S_ALIVE && (m->dashReload -= dt) <= 0) recharge_dash(m);
+    if (m->bumpCd > 0) m->bumpCd -= dt;
     if (m->state != S_ALIVE) { end_dash(m); m->dashUsed = 0; }
 
     const int alive = m->state == S_ALIVE;
@@ -482,27 +624,227 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (alive || m->state == S_FALLING) {
         for (int i = 0; i < 2; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
             for (int b = 0; b < 2; b++) if (m->balloons[b]) fx_burst(m->x + balx(m, b) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
+            on_death(m);
             m->balloons[0] = m->balloons[1] = 0;
             m->state = S_PLUNGE; m->plopped = 0; m->vx = 0; m->grounded = 0; m->blink = 0; m->flapT = 0;
             return;
         }
     }
     if (m->state == S_FALLING && m->grounded) {            /* caiu sem balões: bate no chão */
+        on_death(m);
         m->state = S_DOWN; m->downT = 1.6f; m->vx = 0; m->vy = 0;
         m->balloons[0] = m->balloons[1] = 0;
         g_shake = 0.25f;
         fx_puff(m->x + 4, m->y + 7, 8, 12, 0);
-        fx_spawn_debris(m->x, m->y, m->facing, 0);
+        fx_spawn_debris(m->x, m->y, m->facing, m->look);
     }
     if (m->grounded && fabsf(m->vx) > 6) m->walkT += dt; else m->walkT = 0;
 }
 
-void game_step(const Input *in, float dt)
+/* ---------- IA dos bots (aiTarget / aiInput do jogo web) ---------- */
+static Mouse *ai_target(const Mouse *m)
 {
+    Mouse *best = NULL;
+    float bd = 1e9f;
+    for (int pass = 0; pass < 2 && !best; pass++)        /* humano vivo mais próximo; sem humanos, qualquer um */
+        for (int i = 0; i < game_nactive(); i++) {
+            Mouse *o = &g_mice[i];
+            if (o == m || o->state != S_ALIVE || (pass == 0 && o->ctl < 0)) continue;
+            const float d = fabsf(o->x - m->x) + fabsf(o->y - m->y);
+            if (d < bd) { bd = d; best = o; }
+        }
+    return best;
+}
+
+static Input ai_input(Mouse *m, float dt)
+{
+    m->aiT -= dt;
+    if (m->aiT <= 0) {
+        m->aiT = 1 + rndf() * 2;
+        m->aiDir = (int)floorf(rndf() * 3) - 1;
+        m->aiTgt = 105 + rndf() * 35;
+        m->aiChase = rndf() < 0.6f;                      /* às vezes persegue o jogador */
+    }
+    const Mouse *tg = ai_target(m);
+    if (m->aiChase && tg) {
+        const float dx = tg->x - m->x;
+        m->aiDir = fabsf(dx) < 4 ? 0 : (int)sgnf(dx);
+        m->aiTgt = clampf(tg->y - 2, 40, 175);           /* agulha na altura dos balões do alvo */
+    }
+    Input out;
+    memset(&out, 0, sizeof out);
+    out.dir = m->aiDir;
+    out.flap = m->y + 8 > m->aiTgt && m->vy > -14;
+    if (m->state == S_ALIVE && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {   /* bots também dão dash */
+        const float r = rndf();
+        if (m->aiChase && tg) {
+            const float dx = tg->x - m->x, dy = tg->y - m->y;
+            if (fabsf(dy) < 22 && fabsf(dx) > 14 && fabsf(dx) < 70 && r < 0.05f) out.dash = (int)sgnf(dx);
+            else if (dy > 26 && fabsf(dx) < 12 && r < 0.04f) out.dashY = 1;
+        } else if (r < 0.004f && m->aiDir) out.dash = m->aiDir;
+    }
+    return out;
+}
+
+/* ---------- ratinhos se esbarram ---------- */
+static void body_bounce(void)
+{
+    const int n = game_nactive();
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
+        Mouse *a = &g_mice[i], *b = &g_mice[j];
+        if (a->state != S_ALIVE || b->state != S_ALIVE) continue;
+        Rect ra[3], rb[3];
+        game_rects(a, 0, ra); game_rects(b, 0, rb);
+        const float ax = a->x + ra[0].ox, ay = a->y + ra[0].oy, bx = b->x + rb[0].ox, by = b->y + rb[0].oy;
+        const float ox = fminf(ax + ra[0].w, bx + rb[0].w) - fmaxf(ax, bx);
+        const float oy = fminf(ay + ra[0].h, by + rb[0].h) - fmaxf(ay, by);
+        if (ox <= 0 || oy <= 0) continue;
+        if (ox <= oy) {
+            const float sd = ax + ra[0].w / 2 < bx + rb[0].w / 2 ? -1.0f : 1.0f;     /* a vai para o lado sd */
+            a->x += sd * ox / 2; b->x -= sd * ox / 2;
+            a->vx = sd * fmaxf(fabsf(a->vx) * 0.5f, 50); b->vx = -sd * fmaxf(fabsf(b->vx) * 0.5f, 50);
+        } else {
+            const float sd = ay + ra[0].h / 2 < by + rb[0].h / 2 ? -1.0f : 1.0f;     /* -1: a está em cima */
+            a->y += sd * oy / 2; b->y -= sd * oy / 2;
+            a->vy = sd * 70; b->vy = -sd * 70;
+        }
+        end_dash(a); end_dash(b);
+        if (a->bumpCd <= 0 && b->bumpCd <= 0) {
+            a->bumpCd = b->bumpCd = 0.15f;
+            fx_puff((ax + bx) / 2 + 3, (ay + by) / 2 + 3, 3, 4, 0);
+        }
+    }
+}
+
+/* ---------- combate: pés e agulha estouram balões ---------- */
+#define ATK_OX 3
+#define ATK_OY 6
+#define ATK_W 11
+#define ATK_H 2
+
+static void combat(void)
+{
+    const int n = game_nactive();
+    for (int a = 0; a < n; a++) {
+        Mouse *at = &g_mice[a];
+        if (at->state != S_ALIVE || at->stabCd > 0) continue;
+        const float fx0 = at->facing > 0 ? at->x + ATK_OX : at->x + 8 - (ATK_OX + ATK_W), fy0 = at->y + ATK_OY;
+        int done = 0;
+        for (int b = 0; b < n && !done; b++) {
+            Mouse *tg = &g_mice[b];
+            if (tg == at || tg->state != S_ALIVE || tg->blink > 0) continue;
+            Rect rs[3];
+            const int nr = game_rects(tg, 0, rs);
+            for (int k = 0; k < nr && !done; k++) {
+                const Rect *r = &rs[k];
+                if (r->kind != R_BAL) continue;
+                const float bx = tg->x + r->ox, by = tg->y + r->oy;
+                if (fx0 < bx + r->w && fx0 + ATK_W > bx && fy0 < by + r->h && fy0 + ATK_H > by) {
+                    pop_balloon(tg, r->i);
+                    tg->lastAtk = a; tg->lastAtkT = g_simT;
+                    tg->vx += at->facing * 60; tg->vy -= 22;
+                    at->stabCd = 0.35f;
+                    done = 1;
+                }
+            }
+        }
+    }
+}
+
+void game_step(const Input pads[GAME_MAX_PADS], float dt)
+{
+    if (g_phase != PH_PLAY) return;
     g_clock += dt;
     if (g_shake > 0) g_shake = fmaxf(0, g_shake - dt);
-    step_mouse(&g_mouse, in, dt);
+    const int n = game_nactive();
+    for (int i = 0; i < n; i++) {
+        Mouse *m = &g_mice[i];
+        const Input in = (m->ctl >= 0 && m->ctl < GAME_MAX_PADS) ? pads[m->ctl] : ai_input(m, dt);
+        step_mouse(m, &in, dt);
+    }
+    body_bounce();
+    combat();
+    g_simT += dt;
+    for (int i = g_npopups - 1; i >= 0; i--) {
+        g_popups[i].t += dt;
+        if (g_popups[i].t > 1) { for (int k = i; k < g_npopups - 1; k++) g_popups[k] = g_popups[k + 1]; g_npopups--; }
+    }
+    if (g_opts.mode == MODE_TIME) { g_matchT -= dt; if (g_matchT <= 0) end_match(); }
+    else check_lives_end();
     for (int i = 0; i < g_nsolids; i++)
         if (g_solids[i].flash > 0) g_solids[i].flash = fmaxf(0, g_solids[i].flash - dt);
     fx_step(dt);
+}
+
+/* ---------- menu, pausa e fim de partida ---------- */
+static int clampi(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
+static int highest_human(void)                       /* maior vaga com humano (0 se nenhum) */
+{
+    int r = 0;
+    for (int i = 0; i < GAME_MAX_MICE; i++) if (g_mice[i].ctl >= 0) r = i;
+    return r;
+}
+static int idx_of(const int *tab, int v) { for (int i = 0; i < 4; i++) if (tab[i] == v) return i; return 0; }
+
+static void set_bots(int n)
+{
+    const int hh = highest_human();
+    g_opts.bots = n < hh ? hh : n;
+    reset_all();
+}
+
+void game_to_title(void) { g_phase = PH_TITLE; g_menu_row = 0; reset_all(); }
+
+void game_start(int pad)
+{
+    if (!humans_count()) g_mice[0].ctl = pad >= 0 ? pad : 0;    /* só bots: quem apertou Start vira o ratinho 1 */
+    reset_all();
+    g_phase = PH_PLAY;
+}
+
+void game_handle_start(int pad)
+{
+    if (g_phase == PH_TITLE) game_start(pad);
+    else if (g_phase == PH_PLAY) g_phase = PH_PAUSED;
+    else if (g_phase == PH_PAUSED) g_phase = PH_PLAY;
+    else if (g_phase == PH_OVER && g_overT > 0.6f) game_start(-1);
+}
+
+void game_idle(float dt) { g_clock += dt; if (g_phase == PH_OVER) g_overT += dt; }   /* relógio real: lava e letras animam também nas telas */
+
+void game_menu_move(int d) { g_menu_row = clampi(g_menu_row + d, 0, 2); }
+
+void game_menu_change(int d)
+{
+    if (g_menu_row == 0) {
+        const int hs = highest_human() + 1;
+        const int n = clampi(g_opts.bots + 1 + d, hs, 4);
+        if (n - 1 != g_opts.bots) set_bots(n - 1);
+    } else if (g_menu_row == 1) {
+        g_opts.mode = g_opts.mode == MODE_TIME ? MODE_LIVES : MODE_TIME;
+        reset_all();
+    } else if (g_opts.mode == MODE_TIME) {
+        const int i = clampi(idx_of(TIMES, g_opts.minutes) + d, 0, 3);
+        if (TIMES[i] != g_opts.minutes) { g_opts.minutes = TIMES[i]; reset_all(); }
+    } else {
+        const int i = clampi(idx_of(LIVES_OPT, g_opts.lives) + d, 0, 3);
+        if (LIVES_OPT[i] != g_opts.lives) { g_opts.lives = LIVES_OPT[i]; reset_all(); }
+    }
+}
+
+int game_pad_slot(int pad)
+{
+    for (int i = 0; i < GAME_MAX_MICE; i++) if (g_mice[i].ctl == pad) return i;
+    return -1;
+}
+
+void game_toggle_join(int pad)                       /* Select na tela inicial: entra no jogo (próxima vaga livre) ou sai */
+{
+    const int cur = game_pad_slot(pad);
+    if (cur >= 0) { g_mice[cur].ctl = -1; return; }
+    int slot = -1;
+    for (int i = 0; i < GAME_MAX_MICE && slot < 0; i++) if (g_mice[i].ctl < 0) slot = i;
+    if (slot < 0) return;
+    g_mice[slot].ctl = pad;
+    if (slot > g_opts.bots) set_bots(slot);
 }
