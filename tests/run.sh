@@ -68,11 +68,16 @@ fi
 # main.c de verdade (renomeado para game_main) sobre um GS por software: compila o desenho/controle e salva capturas de tela
 SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
 mkdir -p "$SHOTS"
-$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
-$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o \
-    src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/audio.c src/audio_data.c -lm
-/tmp/ratmo_render "$SHOTS" 0
-/tmp/ratmo_render "$SHOTS" 1
+SRCS="src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/audio.c src/audio_data.c"
+# padrão: 240p (320x240) com faixa de HUD; as outras variantes de vídeo ficam em subpastas
+for V in "" "-DVIDEO_640X240" "-DVIDEO_480I"; do
+  case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; *) D="$SHOTS/480i";; esac
+  mkdir -p "$D"
+  $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
+  $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o $SRCS -lm
+  /tmp/ratmo_render "$D" 0
+  [ -z "$V" ] && /tmp/ratmo_render "$D" 1
+done
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_render_sfx tests/render_sfx.c src/audio.c src/audio_data.c -lm
 /tmp/ratmo_render_sfx "$SHOTS/sfx_preview.wav" > "$SHOTS/sfx_preview.txt"
 echo "capturas de tela e audio em $SHOTS"

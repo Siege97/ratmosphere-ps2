@@ -49,4 +49,4 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 4. [x] Até 4 ratinhos, bots com a IA original, combate, pontuação, modos tempo/vidas, menu/pausa/fim, HUD e texto
 5. [x] Áudio: sintetizador em C (blips, ruído e as 4 amostras do jogo web) + audsrv; efeitos nos mesmos pontos do jogo web
 6. [ ] Multitap (hoje: portas 1 e 2)
-7. [x] Tela cheia 4:3 (campo de 320x224, pixels 2x inteiros; a fase do web fica no centro e ganha chão e uma plataforma de cada lado). HUD e textos dentro da margem de overscan (16 px laterais, 11 px acima e abaixo). Pendente: HUD em faixa própria e ajuste fino de overscan no hardware
+7. [x] 240p (320x240 progressivo, escala 1x, HUD em faixa própria de 16 linhas). Variantes: `ratmosphere-640x240.elf` e `ratmosphere-480i.elf`. Antes: tela cheia 4:3 (campo de 320x224, pixels 2x inteiros; a fase do web fica no centro e ganha chão e uma plataforma de cada lado). HUD e textos dentro da margem de overscan (16 px laterais, 11 px acima e abaixo). Pendente: HUD em faixa própria e ajuste fino de overscan no hardware

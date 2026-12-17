@@ -8,10 +8,14 @@
 #include <stdint.h>
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;
 
-typedef struct { int Width, Height, Mode, PrimAlphaEnable, ZBuffering; } GSGLOBAL;
+typedef struct { int Width, Height, Mode, PrimAlphaEnable, ZBuffering, Interlace, Field; } GSGLOBAL;
 typedef struct { int Width, Height, PSM, Filter; void *Mem; u32 Vram; } GSTEXTURE;
 struct padButtonStatus { u16 btns; };
 
+#define GS_INTERLACED 0
+#define GS_NONINTERLACED 1
+#define GS_FIELD 0
+#define GS_FRAME 1
 #define GS_MODE_NTSC 2
 #define GS_MODE_PAL 3
 #define GS_ONESHOT 0

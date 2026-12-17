@@ -8,7 +8,7 @@
 #define FBW 640
 #define FBH 448
 static u8 fb[FBH][FBW][3];
-static GSGLOBAL g_gs = { FBW, FBH, GS_MODE_NTSC, 0, 1 };
+static GSGLOBAL g_gs = { FBW, FBH, GS_MODE_NTSC, 0, 1, GS_INTERLACED, GS_FIELD };   /* o main.c pode trocar Width/Height (240p) */
 int softgs_frame;
 u16 (*softgs_pad)(int, int);
 void (*softgs_on_frame)(int);
@@ -97,13 +97,13 @@ void gsKit_texture_upload(GSGLOBAL *g, GSTEXTURE *t) { (void)g; (void)t; }
 void gsKit_clear(GSGLOBAL *g, u32 c)
 {
     (void)g;
-    for (int y = 0; y < FBH; y++) for (int x = 0; x < FBW; x++) { fb[y][x][0] = c & 255; fb[y][x][1] = (c >> 8) & 255; fb[y][x][2] = (c >> 16) & 255; }
+    for (int y = 0; y < g_gs.Height; y++) for (int x = 0; x < g_gs.Width; x++) { fb[y][x][0] = c & 255; fb[y][x][1] = (c >> 8) & 255; fb[y][x][2] = (c >> 16) & 255; }
 }
 
 /* mistura: cor da fonte * alfa + destino * (1 - alfa); alfa 0x80 = opaco */
 static void blend(int x, int y, int r, int g, int b, int a)
 {
-    if (x < 0 || y < 0 || x >= FBW || y >= FBH) return;
+    if (x < 0 || y < 0 || x >= g_gs.Width || y >= g_gs.Height) return;
     if (a > 128) a = 128;
     if (r > 255) r = 255;
     if (g > 255) g = 255;
@@ -220,11 +220,12 @@ int softgs_dump_png(const char *path)
     if (!f) return -1;
     static const u8 sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
     fwrite(sig, 1, 8, f);
-    u8 ihdr[13]; be32(ihdr, FBW); be32(ihdr + 4, FBH); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = ihdr[11] = ihdr[12] = 0;
+    u8 ihdr[13]; be32(ihdr, g_gs.Width); be32(ihdr + 4, g_gs.Height); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = ihdr[11] = ihdr[12] = 0;
     chunk(f, "IHDR", ihdr, 13);
-    const size_t raw_len = (size_t)FBH * (1 + FBW * 3);
+    const int W_ = g_gs.Width, H_ = g_gs.Height;
+    const size_t raw_len = (size_t)H_ * (1 + W_ * 3);
     u8 *raw = malloc(raw_len);
-    for (int y = 0; y < FBH; y++) { raw[y * (1 + FBW * 3)] = 0; memcpy(raw + y * (1 + FBW * 3) + 1, fb[y], FBW * 3); }
+    for (int y = 0; y < H_; y++) { raw[y * (1 + W_ * 3)] = 0; memcpy(raw + y * (1 + W_ * 3) + 1, fb[y], (size_t)W_ * 3); }
     size_t nblk = (raw_len + 65534) / 65535, zlen = 2 + nblk * 5 + raw_len + 4;
     u8 *z = malloc(zlen), *q = z;
     *q++ = 0x78; *q++ = 0x01;

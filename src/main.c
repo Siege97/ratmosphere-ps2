@@ -32,11 +32,31 @@
 #include "font.h"
 #include "audio.h"
 
-#define SCALE 2
+/* Modo de vídeo (variante de build):
+ *   padrão          : 320x240 progressivo (240p), escala 1x1; a faixa de HUD (16 linhas) fica acima dos 224 do campo
+ *   VIDEO_640X240   : 640x240 progressivo, escala 2x1 (pixels quadrados em 4:3); alternativa se o 320 não for aceito pela TV
+ *   VIDEO_480I      : 640x448 entrelaçado, escala 2x2; o HUD fica sobre o teto, dentro da margem de overscan */
+#if defined(VIDEO_480I)
+#define SX 2
+#define SY 2
+#define HUD_STRIP 0
+#elif defined(VIDEO_640X240)
+#define SX 2
+#define SY 1
+#define HUD_STRIP 16
+#else
+#define SX 1
+#define SY 1
+#define HUD_STRIP 16
+#endif
 #define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
 #define SAFE_X 16                             /* margem de overscan (~5% de 640x448 em pixels de jogo): textos e HUD ficam dentro dela */
 #define SAFE_Y 11
-#define HUD_DY 12                             /* o HUD do jogo web é uma faixa própria; aqui fica sobre o teto, dentro da margem segura */
+#if HUD_STRIP
+#define HUD_DY (-HUD_STRIP)                   /* faixa própria acima do campo, como no jogo web */
+#else
+#define HUD_DY 12                             /* sem espaço para a faixa: o HUD fica sobre o teto, dentro da margem segura */
+#endif
 
 static char padBuf[NPADS][256] __attribute__((aligned(64)));
 
@@ -152,6 +172,7 @@ static void init_pad(void)
 }
 
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
+static float clip_top = 0;                    /* o desenho do campo é recortado em y >= 0; o HUD baixa isso para escrever na faixa */
 
 static GSTEXTURE tex_mouse[NUM_LOOKS];
 static GSTEXTURE tex_sil;                     /* silhueta branca: flash do ratinho na recarga do dash (tingida por cor de vértice) */
@@ -181,8 +202,8 @@ static void rect(const View *v, float x, float y, float w, float h, u32 rgb)
     float x0 = jsr(x), y0 = jsr(y), x1 = jsr(x + w), y1 = jsr(y + h);
     if (x1 <= x0 || y1 <= y0) return;
     gsKit_prim_sprite(v->gs,
-        v->ox + x0 * SCALE, v->oy + y0 * SCALE,
-        v->ox + x1 * SCALE, v->oy + y1 * SCALE,
+        v->ox + x0 * SX, v->oy + y0 * SY,
+        v->ox + x1 * SX, v->oy + y1 * SY,
         1, GS_SETREG_RGBAQ((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, cur_alpha, 0x00));
 }
 
@@ -199,14 +220,14 @@ static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w
                     float u0, float v0, float u1, float v1)
 {
     const float cx0 = fmaxf(x, 0), cx1 = fminf(x + w, SCR_W);
-    const float cy0 = fmaxf(y, 0), cy1 = fminf(y + h, SCR_H);
+    const float cy0 = fmaxf(y, clip_top), cy1 = fminf(y + h, SCR_H);
     if (cx1 <= cx0 || cy1 <= cy0) return;
     const float a0 = (cx0 - x) / w, a1 = (cx1 - x) / w, b0 = (cy0 - y) / h, b1 = (cy1 - y) / h;
     int tr = 0x80, tg = 0x80, tb = 0x80;                     /* GS: cor = textura * vértice / 0x80, então 0x80 = sem alteração */
     if (cur_tint >= 0) { tr = ((cur_tint >> 16) & 0xFF) / 2; tg = ((cur_tint >> 8) & 0xFF) / 2; tb = (cur_tint & 0xFF) / 2; }
     gsKit_prim_sprite_texture(v->gs, (GSTEXTURE *)t,
-        v->ox + cx0 * SCALE, v->oy + cy0 * SCALE, u0 + (u1 - u0) * a0, v0 + (v1 - v0) * b0,
-        v->ox + cx1 * SCALE, v->oy + cy1 * SCALE, u0 + (u1 - u0) * a1, v0 + (v1 - v0) * b1,
+        v->ox + cx0 * SX, v->oy + cy0 * SY, u0 + (u1 - u0) * a0, v0 + (v1 - v0) * b0,
+        v->ox + cx1 * SX, v->oy + cy1 * SY, u0 + (u1 - u0) * a1, v0 + (v1 - v0) * b1,
         1, GS_SETREG_RGBAQ(tr, tg, tb, cur_alpha, 0x00));
 }
 
@@ -371,8 +392,8 @@ static void draw_debris(const View *v)
         float c[8]; int tw, th, cx, cy, w, h;
         const int a = (int)(fx_debris_corners(d, c, &tw, &th) * 0x80 + 0.5f);
         sprites_debris_cell(d->kind, d->look, &cx, &cy, &w, &h);
-        const float X[4] = { v->ox + c[0] * SCALE, v->ox + c[2] * SCALE, v->ox + c[6] * SCALE, v->ox + c[4] * SCALE };   /* TL TR BL BR */
-        const float Y[4] = { v->oy + c[1] * SCALE, v->oy + c[3] * SCALE, v->oy + c[7] * SCALE, v->oy + c[5] * SCALE };
+        const float X[4] = { v->ox + c[0] * SX, v->ox + c[2] * SX, v->ox + c[6] * SX, v->ox + c[4] * SX };   /* TL TR BL BR */
+        const float Y[4] = { v->oy + c[1] * SY, v->oy + c[3] * SY, v->oy + c[7] * SY, v->oy + c[5] * SY };
         gsKit_prim_quad_texture(v->gs, &tex_balloon,
             X[0], Y[0], (float)cx, (float)cy,
             X[1], Y[1], (float)(cx + w), (float)cy,
@@ -428,9 +449,12 @@ static void draw_heart(const View *v, int x, int y)
 
 static void draw_hud(const View *v)
 {
+#if !HUD_STRIP
     cur_alpha = 96;
-    rect(v, 0, HUD_DY, SCR_W, 13, sprites_pal_rgb(0));
+    rect(v, 0, HUD_DY, SCR_W, 13, sprites_pal_rgb(0));            /* sem faixa: tarja translúcida sobre o teto */
     cur_alpha = 0x80;
+#endif
+    clip_top = (float)HUD_DY;                                       /* o texto pode cair na faixa acima do campo */
     if (g_opts.mode == MODE_TIME) {
         const int t = g_matchT > 0 ? (int)ceilf(g_matchT) : 0;
         char ts[24];
@@ -455,6 +479,7 @@ static void draw_hud(const View *v)
         cur_alpha = 0x80;
         if (m->ctl >= 0) rect(v, (float)x0, 12 + HUD_DY, 10, 1, sprites_pal_rgb(10));   /* sublinhado: humano */
     }
+    clip_top = 0;
 }
 
 /* ---------- telas: início, pausa e fim de partida ---------- */
@@ -538,6 +563,16 @@ int main(void)
     dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
                 D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
     dmaKit_chan_init(DMA_CHANNEL_GIF);
+#if !defined(VIDEO_480I)
+    gs->Interlace = GS_NONINTERLACED;                              /* 240p: sem entrelaçamento, 60 quadros completos por segundo */
+    gs->Field = GS_FRAME;
+#if defined(VIDEO_640X240)
+    gs->Width = 640;
+#else
+    gs->Width = 320;
+#endif
+    gs->Height = 240;
+#endif
     gsKit_init_screen(gs);
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);    /* mistura: Cs*As + Cd*(1-As) */
 
@@ -555,7 +590,8 @@ int main(void)
 
     gsKit_mode_switch(gs, GS_ONESHOT);
 
-    View v = { gs, (gs->Width - SCR_W * SCALE) / 2, (gs->Height - SCR_H * SCALE) / 2 };
+    /* campo centrado; com faixa de HUD, o conjunto (faixa + campo) é que fica centrado e o campo desce HUD_STRIP linhas */
+    View v = { gs, (gs->Width - SCR_W * SX) / 2, (gs->Height - (SCR_H + HUD_STRIP) * SY) / 2 + HUD_STRIP * SY };
     const float dt = gs->Mode == GS_MODE_PAL ? 1.0f / 50.0f : 1.0f / 60.0f;
 
     /* primeiro quadro na tela; o som sobe uma etapa por quadro, depois do flip */
@@ -609,8 +645,8 @@ int main(void)
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         View sv = v;                                                       /* a cena treme quando alguém bate no chão */
         if (g_shake > 0) {
-            sv.ox += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
-            sv.oy += (int)jsr((game_rndf() - 0.5f) * 3) * SCALE;
+            sv.ox += (int)jsr((game_rndf() - 0.5f) * 3) * SX;
+            sv.oy += (int)jsr((game_rndf() - 0.5f) * 3) * SY;
         }
         draw_background(&sv);
         if (g_phase != PH_TITLE) draw_mice(&sv, 1, show_hitbox);           /* quem cai na lava fica atrás dela */
