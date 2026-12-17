@@ -8,6 +8,11 @@ ifdef VIDEO
 EE_CFLAGS += -D$(VIDEO)
 endif
 
+# TV de tubo que corta as laterais: make TV_VCK=8 (8 unidades de vídeo por pixel = 4:3 quadrado, sem a sobra do gsKit)
+ifdef TV_VCK
+EE_CFLAGS += -DTV_VCK=$(TV_VCK)
+endif
+
 ifdef NO_MTAP
 EE_CFLAGS += -DNO_MTAP
 endif

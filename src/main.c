@@ -39,6 +39,7 @@
  *   padrão          : 320x240 progressivo (240p), escala 1x1
  *   VIDEO_640X240   : 640x240 progressivo, escala 2x1 (pixels quadrados em 4:3); alternativa se o 320 não for aceito pela TV
  *   VIDEO_480I      : 640x448 entrelaçado, escala 2x2
+ *   TV_VCK=8        : (combina com qualquer um) janela de vídeo de 2560 VCK, para TVs que cortam as laterais
  * Overscan: a área que TV e emulador realmente mostram em NTSC é ~224 linhas (o PCSX2 recorta ~8 linhas em cima e em
  * baixo de um quadro de 240). Por isso o campo de 224 linhas é centrado e ocupa exatamente essa janela, e o HUD NÃO tem
  * faixa própria: fica sobre a faixa do teto, entre a corrente e os espinhos. */
@@ -632,6 +633,18 @@ int main(void)
     gs->Height = 240;
 #endif
     gsKit_init_screen(gs);
+#ifdef TV_VCK
+    /* Variante para TVs de tubo que cortam as laterais: o gsKit monta a imagem com 2880 unidades de vídeo (VCK) de largura
+     * (9 VCK por pixel em 320), mais larga que o 4:3 quadrado (2560 VCK = 8 por pixel) e com sobra que a TV corta.
+     * Aqui o pixel passa a ter TV_VCK unidades e a janela de vídeo encolhe, centrada: a imagem inteira cabe na tela. */
+    {
+        const int old_w = (int)gs->DW, new_w = TV_VCK * (int)gs->Width;
+        gs->MagH = TV_VCK - 1;
+        gs->StartX += (old_w - new_w) / 2;
+        gs->DW = new_w;
+        gsKit_set_display_offset(gs, 0, 0);                        /* reescreve os registradores DISPLAY com os valores novos */
+    }
+#endif
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);    /* mistura: Cs*As + Cd*(1-As) */
 
     sprites_build();

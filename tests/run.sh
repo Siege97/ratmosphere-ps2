@@ -70,11 +70,11 @@ SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
 mkdir -p "$SHOTS"
 SRCS="src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/audio.c src/audio_data.c"
 # padrão: 240p (320x240) com faixa de HUD; as outras variantes de vídeo ficam em subpastas
-for V in "" "-DVIDEO_640X240" "-DVIDEO_480I"; do
-  case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; *) D="$SHOTS/480i";; esac
+for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DTV_VCK=8"; do
+  case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; "-DTV_VCK=8") D="$SHOTS/tv";; *) D="$SHOTS/480i";; esac
   mkdir -p "$D"
   $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
-  $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o $SRCS -lm
+  $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o $SRCS -lm
   /tmp/ratmo_render "$D" 0
   if [ -z "$V" ]; then /tmp/ratmo_render "$D" 1; /tmp/ratmo_render "$D" 2; /tmp/ratmo_render "$D" 3; /tmp/ratmo_render "$D" 4; fi
 done

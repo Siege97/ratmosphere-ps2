@@ -33,6 +33,8 @@ jobs:
         run: make
       - name: Build ELF sem multitap (se o multitap atrapalhar os controles das portas 1 e 2)
         run: rm -f src/main.o && make NO_MTAP=1 EE_BIN=ratmosphere-sem-multitap.elf
+      - name: Build ELF para TV de tubo que corta as laterais
+        run: rm -f src/main.o && make TV_VCK=8 EE_BIN=ratmosphere-tv.elf
       - name: Build ELF 480i (entrelaçado 640x448, o modo anterior)
         run: rm -f src/main.o && make VIDEO=VIDEO_480I EE_BIN=ratmosphere-480i.elf
       - name: Build ELF sem som (para diagnosticar se o problema é o áudio)
@@ -43,5 +45,6 @@ jobs:
           path: |
             ratmosphere.elf
             ratmosphere-sem-multitap.elf
+            ratmosphere-tv.elf
             ratmosphere-480i.elf
             ratmosphere-sem-som.elf

@@ -8,7 +8,7 @@
 #include <stdint.h>
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;
 
-typedef struct { int Width, Height, Mode, PrimAlphaEnable, ZBuffering, Interlace, Field; } GSGLOBAL;
+typedef struct { int Width, Height, Mode, PrimAlphaEnable, ZBuffering, Interlace, Field, MagH, DW, StartX; } GSGLOBAL;
 typedef struct { int Width, Height, PSM, Filter; void *Mem; u32 Vram; } GSTEXTURE;
 struct padButtonStatus { u16 btns; };
 
@@ -65,6 +65,7 @@ extern int softgs_frame;                                    /* quadro atual (inc
 extern u16 (*softgs_pad)(int frame, int port, int slot);    /* botões apertados (máscara PAD_*) */
 extern int softgs_tap[2];                                   /* multitap ligado em cada porta */
 extern int softgs_present[2][4];                            /* controle conectado em [porta][slot] (slots 1..3 só valem com multitap) */
+void gsKit_set_display_offset(GSGLOBAL *g, int x, int y);
 int mtapInit(void); int mtapPortOpen(int p); int mtapGetConnection(int p); int padPortClose(int p, int s);
 extern int softgs_mtap_loaded;                              /* MTAPMAN carrega? (1 por padrão) */
 extern void (*softgs_on_frame)(int frame);                  /* chamado ao terminar cada quadro */
