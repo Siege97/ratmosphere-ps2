@@ -64,6 +64,12 @@ int softgs_audio_wav(const char *path, int *peak)
     return 0;
 }
 
+void *_gp;
+static void (*thread_fn)(void *);
+int CreateThread(ee_thread_t *t) { thread_fn = (void (*)(void *))t->func; return 1; }
+int StartThread(int id, void *arg) { (void)id; thread_fn(arg); return 0; }   /* no PC a thread roda na hora */
+void ExitDeleteThread(void) {}
+int sbv_patch_enable_lmb(void) { return 0; }
 int SifLoadModule(const char *a, int b, void *c) { (void)a; (void)b; (void)c; return 0; }
 void SifInitRpc(int a) { (void)a; }
 void FlushCache(int a) { (void)a; }

@@ -23,6 +23,7 @@
 #include <dmaKit.h>
 #include <libpad.h>
 #include <audsrv.h>
+#include <sbv_patches.h>
 #include <math.h>
 #include "game.h"
 #include "sprites.h"
@@ -46,33 +47,84 @@ extern unsigned int size_freesd_irx;
 #define MAX_VOLUME 0x3fff
 #endif
 #define AUDIO_FRAME_BYTES 1600                /* margem de ~2 quadros de áudio (estéreo de 16 bits) */
-static int audio_ok;
+static volatile int audio_ok;                  /* a thread de som liga quando tudo estiver pronto */
+static volatile int audio_step;                /* passo atual da inicialização (mostrado na tela inicial, para diagnóstico) */
+static volatile int audio_dbg_id, audio_dbg_ret;
 static int audio_cap;                          /* bytes do buffer do audsrv */
-static const char *audio_status = "SOM: DESLIGADO";   /* mostrado na tela inicial, para diagnóstico */
 
-/* Sobe o som sem nunca travar a inicialização: a audsrv_init() da biblioteca gira para sempre se o módulo do audsrv não
-   estiver rodando no IOP, então ela só é chamada depois de confirmar que freesd e audsrv carregaram e ficaram residentes. */
+enum { AS_WAIT, AS_PATCH, AS_FREESD, AS_AUDSRV, AS_INIT, AS_FORMAT, AS_OK, AS_OFF,
+       AS_ERR_FREESD = -1, AS_ERR_AUDSRV = -2, AS_ERR_INIT = -3, AS_ERR_FORMAT = -4, AS_ERR_BUFFER = -5 };
+
+static const char *audio_status(void)
+{
+    static char buf[48];
+    switch (audio_step) {
+    case AS_WAIT: return "SOM: AGUARDANDO";
+    case AS_PATCH: return "SOM: PASSO 1 PATCH";
+    case AS_FREESD: snprintf(buf, sizeof buf, "SOM: PASSO 2 FREESD"); return buf;
+    case AS_AUDSRV: return "SOM: PASSO 3 AUDSRV";
+    case AS_INIT: return "SOM: PASSO 4 INIT";
+    case AS_FORMAT: return "SOM: PASSO 5 FORMATO";
+    case AS_OK: return "SOM: LIGADO";
+    case AS_OFF: return "SOM: DESLIGADO (BUILD)";
+    default: break;
+    }
+    snprintf(buf, sizeof buf, "SOM: FALHOU %d ID %d R %d", audio_step, audio_dbg_id, audio_dbg_ret);
+    return buf;
+}
+
+/* O som sobe numa thread propria: se algum passo travar (a audsrv_init() da biblioteca gira para sempre quando o modulo
+   nao esta no IOP, e carregar modulo de buffer pode travar em BIOS antiga), o jogo continua e a tela mostra o passo. */
+static void audio_thread(void *arg)
+{
+    (void)arg;
+    int ret = 0, id;
+    audio_step = AS_PATCH;
+    sbv_patch_enable_lmb();                                                    /* libera SifExecModuleBuffer em BIOS antiga */
+    audio_step = AS_FREESD;
+    id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);      /* libsd livre: nao depende da BIOS */
+    audio_dbg_id = id; audio_dbg_ret = ret;
+    if (id < 0 || ret != 0) { audio_step = AS_ERR_FREESD; goto done; }
+    audio_step = AS_AUDSRV;
+    id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
+    audio_dbg_id = id; audio_dbg_ret = ret;
+    if (id < 0 || ret != 0) { audio_step = AS_ERR_AUDSRV; goto done; }
+    audio_step = AS_INIT;
+    if (audsrv_init() != 0) { audio_step = AS_ERR_INIT; goto done; }
+    audio_step = AS_FORMAT;
+    {
+        audsrv_fmt_t fmt;
+        fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
+        if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_step = AS_ERR_FORMAT; goto done; }
+    }
+    audsrv_set_volume(MAX_VOLUME);
+    audio_cap = audsrv_available();
+    if (audio_cap < 4096) { audio_dbg_id = audio_cap; audio_step = AS_ERR_BUFFER; goto done; }
+    audio_init();
+    audio_step = AS_OK;
+    audio_ok = 1;                                                              /* por último: o main so toca depois disso */
+done:
+    ExitDeleteThread();
+}
+
+static char audio_stack[16 * 1024] __attribute__((aligned(16)));
+extern void *_gp;
+
 static void init_audio(void)
 {
 #ifdef NO_AUDIO
-    audio_status = "SOM: DESLIGADO (BUILD)";
-    return;
+    audio_step = AS_OFF;
 #else
-    int ret = 0;
-    int id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);       /* libsd livre: não depende da BIOS */
-    if (id < 0 || ret != 0) { audio_status = "SOM: FALHOU (FREESD)"; return; }
-    id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
-    if (id < 0 || ret != 0) { audio_status = "SOM: FALHOU (AUDSRV)"; return; }
-    if (audsrv_init() != 0) { audio_status = "SOM: FALHOU (INIT)"; return; }
-    audsrv_fmt_t fmt;
-    fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
-    if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_status = "SOM: FALHOU (FORMATO)"; return; }
-    audsrv_set_volume(MAX_VOLUME);
-    audio_cap = audsrv_available();
-    if (audio_cap < 4096) { audio_status = "SOM: FALHOU (BUFFER)"; return; }
-    audio_init();
-    audio_ok = 1;
-    audio_status = "SOM: LIGADO";
+    ee_thread_t th;
+    memset(&th, 0, sizeof th);
+    th.func = (void *)audio_thread;
+    th.stack = audio_stack;
+    th.stack_size = sizeof audio_stack;
+    th.gp_reg = &_gp;
+    th.initial_priority = 40;                                                  /* abaixo da thread principal */
+    const int tid = CreateThread(&th);
+    if (tid < 0) { audio_step = AS_ERR_FREESD; return; }
+    StartThread(tid, NULL);
 #endif
 }
 
@@ -450,7 +502,7 @@ static void draw_overlay(const View *v)
         }
         if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 186, 8, 7);
         draw_text_c(v, "SELECT ENTRA OU SAI", 204, 8, 13);
-        draw_text(v, audio_status, 3, 214, 8, 13);
+        draw_text(v, audio_status(), 3, 214, 8, 13);
     } else if (g_phase == PH_PAUSED) {
         draw_text_c(v, "PAUSADO", 84, 16, 10);
         draw_text_c(v, "START CONTINUA", 116, 8, 7);
@@ -511,12 +563,12 @@ int main(void)
     View v = { gs, (gs->Width - SCR_W * SCALE) / 2, (gs->Height - SCR_H * SCALE) / 2 };
     const float dt = gs->Mode == GS_MODE_PAL ? 1.0f / 50.0f : 1.0f / 60.0f;
 
-    /* primeiro quadro na tela, só depois o som: se algo travar ali, o jogo já aparece com "INICIANDO SOM" */
+    /* primeiro quadro na tela; o som sobe em segundo plano (thread) e o jogo nunca espera por ele */
     for (int k = 0; k < 2; k++) {
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         draw_background(&v);
         draw_text_c(&v, "RATMOSPHERE", 96, 16, 10);
-        draw_text_c(&v, "INICIANDO SOM...", 128, 8, 7);
+        draw_text_c(&v, "CARREGANDO...", 128, 8, 7);
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
     }

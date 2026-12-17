@@ -1,7 +1,7 @@
 EE_BIN = ratmosphere.elf
 EE_OBJS = src/main.o src/game.o src/sprites.o src/scenery.o src/effects.o src/font.o src/font_atlas.o \
           src/audio.o src/audio_data.o audsrv_irx.o freesd_irx.o
-EE_LIBS = -lgskit -ldmakit -lpad -laudsrv -lc -lkernel -lm
+EE_LIBS = -lgskit -ldmakit -lpad -laudsrv -lpatches -lc -lkernel -lm
 EE_INCS += -I$(PS2DEV)/gsKit/include
 ifdef NO_AUDIO
 EE_CFLAGS += -DNO_AUDIO
