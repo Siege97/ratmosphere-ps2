@@ -47,9 +47,9 @@ extern unsigned int size_freesd_irx;
 #define MAX_VOLUME 0x3fff
 #endif
 #define AUDIO_FRAME_BYTES 1600                /* margem de ~2 quadros de áudio (estéreo de 16 bits) */
-static volatile int audio_ok;                  /* a thread de som liga quando tudo estiver pronto */
-static volatile int audio_step;                /* passo atual da inicialização (mostrado na tela inicial, para diagnóstico) */
-static volatile int audio_dbg_id, audio_dbg_ret;
+static int audio_ok;                           /* liga quando todos os passos do som terminarem */
+static int audio_step;                /* passo atual da inicialização (mostrado na tela inicial, para diagnóstico) */
+static int audio_dbg_id, audio_dbg_ret;
 static int audio_cap;                          /* bytes do buffer do audsrv */
 
 enum { AS_WAIT, AS_PATCH, AS_FREESD, AS_AUDSRV, AS_INIT, AS_FORMAT, AS_OK, AS_OFF,
@@ -61,7 +61,7 @@ static const char *audio_status(void)
     switch (audio_step) {
     case AS_WAIT: return "SOM: AGUARDANDO";
     case AS_PATCH: return "SOM: PASSO 1 PATCH";
-    case AS_FREESD: snprintf(buf, sizeof buf, "SOM: PASSO 2 FREESD"); return buf;
+    case AS_FREESD: return "SOM: PASSO 2 FREESD";
     case AS_AUDSRV: return "SOM: PASSO 3 AUDSRV";
     case AS_INIT: return "SOM: PASSO 4 INIT";
     case AS_FORMAT: return "SOM: PASSO 5 FORMATO";
@@ -73,60 +73,53 @@ static const char *audio_status(void)
     return buf;
 }
 
-/* O som sobe numa thread propria: se algum passo travar (a audsrv_init() da biblioteca gira para sempre quando o modulo
-   nao esta no IOP, e carregar modulo de buffer pode travar em BIOS antiga), o jogo continua e a tela mostra o passo. */
-static void audio_thread(void *arg)
-{
-    (void)arg;
-    int ret = 0, id;
-    audio_step = AS_PATCH;
-    sbv_patch_enable_lmb();                                                    /* libera SifExecModuleBuffer em BIOS antiga */
-    audio_step = AS_FREESD;
-    id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);      /* libsd livre: nao depende da BIOS */
-    audio_dbg_id = id; audio_dbg_ret = ret;
-    if (id < 0 || ret != 0) { audio_step = AS_ERR_FREESD; goto done; }
-    audio_step = AS_AUDSRV;
-    id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
-    audio_dbg_id = id; audio_dbg_ret = ret;
-    if (id < 0 || ret != 0) { audio_step = AS_ERR_AUDSRV; goto done; }
-    audio_step = AS_INIT;
-    if (audsrv_init() != 0) { audio_step = AS_ERR_INIT; goto done; }
-    audio_step = AS_FORMAT;
-    {
-        audsrv_fmt_t fmt;
-        fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
-        if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_step = AS_ERR_FORMAT; goto done; }
-    }
-    audsrv_set_volume(MAX_VOLUME);
-    audio_cap = audsrv_available();
-    if (audio_cap < 4096) { audio_dbg_id = audio_cap; audio_step = AS_ERR_BUFFER; goto done; }
-    audio_init();
-    audio_step = AS_OK;
-    audio_ok = 1;                                                              /* por último: o main so toca depois disso */
-done:
-    ExitDeleteThread();
-}
-
-static char audio_stack[16 * 1024] __attribute__((aligned(16)));
-extern void *_gp;
-
-static void init_audio(void)
+/* O som sobe uma etapa por quadro, no laço principal. O texto do passo aparece na tela ANTES de a chamada correr: se uma
+   chamada travar (carregar modulo de buffer em BIOS antiga, ou a audsrv_init() da biblioteca, que gira para sempre quando
+   o modulo nao esta no IOP), o ultimo texto na tela diz exatamente qual foi. */
+static void audio_advance(void)
 {
 #ifdef NO_AUDIO
     audio_step = AS_OFF;
+    return;
 #else
-    ee_thread_t th;
-    memset(&th, 0, sizeof th);
-    th.func = (void *)audio_thread;
-    th.stack = audio_stack;
-    th.stack_size = sizeof audio_stack;
-    th.gp_reg = &_gp;
-    th.initial_priority = 40;                                                  /* abaixo da thread principal */
-    const int tid = CreateThread(&th);
-    if (tid < 0) { audio_step = AS_ERR_FREESD; return; }
-    StartThread(tid, NULL);
+    static int frames;
+    if (audio_step == AS_WAIT) { if (++frames >= 3) audio_step = AS_PATCH; return; }       /* deixa o menu aparecer primeiro */
+    int ret = 0, id;
+    switch (audio_step) {
+    case AS_PATCH:
+        sbv_patch_enable_lmb();                                                 /* libera SifExecModuleBuffer em BIOS antiga */
+        audio_step = AS_FREESD;
+        break;
+    case AS_FREESD:
+        id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);   /* libsd livre: nao depende da BIOS */
+        audio_dbg_id = id; audio_dbg_ret = ret;
+        audio_step = (id < 0 || ret != 0) ? AS_ERR_FREESD : AS_AUDSRV;
+        break;
+    case AS_AUDSRV:
+        id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
+        audio_dbg_id = id; audio_dbg_ret = ret;
+        audio_step = (id < 0 || ret != 0) ? AS_ERR_AUDSRV : AS_INIT;
+        break;
+    case AS_INIT:
+        audio_step = audsrv_init() != 0 ? AS_ERR_INIT : AS_FORMAT;
+        break;
+    case AS_FORMAT: {
+        audsrv_fmt_t fmt;
+        fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
+        if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_step = AS_ERR_FORMAT; break; }
+        audsrv_set_volume(MAX_VOLUME);
+        audio_cap = audsrv_available();
+        if (audio_cap < 4096) { audio_dbg_id = audio_cap; audio_step = AS_ERR_BUFFER; break; }
+        audio_init();
+        audio_ok = 1;
+        audio_step = AS_OK;
+        break; }
+    default: break;
+    }
 #endif
 }
+
+static void init_audio(void) { audio_step = AS_WAIT; }
 
 /* leva os eventos de som da lógica ao sintetizador e mantém o buffer do audsrv cheio (~3 quadros de folga) */
 static void pump_audio(void)
@@ -563,7 +556,7 @@ int main(void)
     View v = { gs, (gs->Width - SCR_W * SCALE) / 2, (gs->Height - SCR_H * SCALE) / 2 };
     const float dt = gs->Mode == GS_MODE_PAL ? 1.0f / 50.0f : 1.0f / 60.0f;
 
-    /* primeiro quadro na tela; o som sobe em segundo plano (thread) e o jogo nunca espera por ele */
+    /* primeiro quadro na tela; o som sobe uma etapa por quadro, depois do flip */
     for (int k = 0; k < 2; k++) {
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         draw_background(&v);
@@ -633,6 +626,7 @@ int main(void)
 
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
+        audio_advance();                                                   /* depois do flip: o texto do passo ja esta na tela */
     }
     return 0;
 }
