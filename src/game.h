@@ -51,6 +51,7 @@ typedef struct {
     float stabCd, bumpCd;
     float aiT; int aiDir; float aiTgt; int aiChase;
     int hist[2];                 /* últimos pontos de nascimento */
+    int landType;                /* tipo do sólido em que pousou por último (SolidType) */
 } Mouse;
 
 typedef struct {
@@ -89,6 +90,18 @@ extern char g_over_title[32], g_over_msg[40];
 extern Popup g_popups[8];
 extern int g_npopups;
 extern const char *const GAME_COLOR_NAMES[GAME_MAX_MICE];    /* AZUL, ROSA, LARANJA, VERDE */
+
+/* efeitos sonoros: a lógica só registra eventos (mesmos pontos e condições do jogo web); quem toca é o audio.c */
+typedef enum {
+    SFX_NONE, SFX_FLAP, SFX_LAND, SFX_BONK, SFX_POP, SFX_DASH, SFX_CHAIN, SFX_POINT, SFX_BOING, SFX_SLAP, SFX_SLAP_SOFT,
+    SFX_PLOP, SFX_PLUNGE_FALL, SFX_TICK, SFX_ALARM, SFX_WIN, SFX_LOSE, SFX_RECHARGE,
+    SFX_MENU_MOVE, SFX_MENU_PLAYERS, SFX_MENU_MODE, SFX_MENU_VALUE, SFX_JOIN, SFX_LEAVE, SFX_PAUSE, SFX_RESUME,
+    SFX_COUNT
+} Sfx;
+#define SFX_QUEUE 64
+typedef struct { int id, arg; } SfxEvent;
+extern SfxEvent g_sfx[SFX_QUEUE];
+extern int g_nsfx;             /* quem consome zera depois de ler */
 
 /* Inicializa a fase e a partida (fase PLAY, 1 ratinho humano no pad 0, sem bots, modo tempo 5 min).
    O jogo real chama game_to_title() em seguida. */

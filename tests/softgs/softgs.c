@@ -3,6 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include "softgs.h"
+#include "audsrv.h"
 
 #define FBW 640
 #define FBH 448
@@ -12,6 +13,54 @@ int softgs_frame;
 u16 (*softgs_pad)(int, int);
 void (*softgs_on_frame)(int);
 int softgs_vram_used;
+int softgs_audio_underruns;
+unsigned char audsrv_irx[16];
+unsigned int size_audsrv_irx = 16;
+
+/* audsrv simulado: buffer circular de 16 KB que o "hardware" esvazia a cada quadro (48000 Hz / 60 = 800 amostras estéreo) */
+#define AUD_CAP 16384
+static unsigned char aud_buf[AUD_CAP];
+static int aud_fill, aud_started;
+static int16_t *aud_rec;                                   /* gravação do canal esquerdo */
+static int aud_rec_n, aud_rec_cap = 48000 * 30;
+
+int SifExecModuleBuffer(void *p, u32 n, u32 a, const char *args, int *r) { (void)p; (void)n; (void)a; (void)args; if (r) *r = 0; return 0; }
+int audsrv_init(void) { aud_rec = calloc(aud_rec_cap, sizeof(int16_t)); return 0; }
+int audsrv_set_format(audsrv_fmt_t *f) { return f->freq == 48000 && f->bits == 16 && f->channels == 2 ? 0 : -1; }
+int audsrv_set_volume(int v) { (void)v; return 0; }
+int audsrv_available(void) { return AUD_CAP - aud_fill; }
+int audsrv_play_audio(const char *data, int len)
+{
+    if (len > AUD_CAP - aud_fill) len = AUD_CAP - aud_fill;
+    memcpy(aud_buf + aud_fill, data, len);
+    aud_fill += len;
+    aud_started = 1;
+    return len;
+}
+static void aud_consume_frame(void)
+{
+    const int need = 800 * 4;
+    int16_t frame[800 * 2];
+    memset(frame, 0, sizeof frame);
+    if (aud_fill >= need) { memcpy(frame, aud_buf, need); memmove(aud_buf, aud_buf + need, aud_fill - need); aud_fill -= need; }
+    else if (aud_started && softgs_frame > 3) softgs_audio_underruns++;
+    if (aud_rec && aud_rec_n + 800 <= aud_rec_cap) for (int i = 0; i < 800; i++) aud_rec[aud_rec_n++] = frame[2 * i];
+}
+static void wr32(FILE *f, u32 v) { fputc(v & 255, f); fputc((v >> 8) & 255, f); fputc((v >> 16) & 255, f); fputc(v >> 24, f); }
+int softgs_audio_wav(const char *path, int *peak)
+{
+    int p = 0;
+    for (int i = 0; i < aud_rec_n; i++) { int v = aud_rec[i] < 0 ? -aud_rec[i] : aud_rec[i]; if (v > p) p = v; }
+    if (peak) *peak = p;
+    FILE *f = fopen(path, "wb");
+    if (!f || !aud_rec) return -1;
+    fwrite("RIFF", 1, 4, f); wr32(f, 36 + aud_rec_n * 2); fwrite("WAVEfmt ", 1, 8, f);
+    wr32(f, 16); fputc(1, f); fputc(0, f); fputc(1, f); fputc(0, f); wr32(f, 48000); wr32(f, 96000); fputc(2, f); fputc(0, f); fputc(16, f); fputc(0, f);
+    fwrite("data", 1, 4, f); wr32(f, aud_rec_n * 2);
+    fwrite(aud_rec, 2, aud_rec_n, f);
+    fclose(f);
+    return 0;
+}
 
 int SifLoadModule(const char *a, int b, void *c) { (void)a; (void)b; (void)c; return 0; }
 void SifInitRpc(int a) { (void)a; }
@@ -130,6 +179,7 @@ void gsKit_sync_flip(GSGLOBAL *g)
 {
     (void)g;
     if (softgs_on_frame) softgs_on_frame(softgs_frame);
+    aud_consume_frame();
     softgs_frame++;
 }
 

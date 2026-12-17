@@ -8,6 +8,7 @@ Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2
 - `src/scenery.c` — cenário: tijolos, grama, espinhos (textura de fundo), lava, gosma e corrente (animados)
 - `src/effects.c` — partículas (poeira, estouro de balão, lava), anel de recarga do dash e detritos do nocaute
 - `src/main.c` — vídeo (gsKit), HUD, menus e controle (libpad)
+- `src/audio.c`, `src/audio_data.c` — sintetizador de efeitos sonoros (amostras geradas por `tests/gen_audio.js`); o `main.c` envia o áudio ao audsrv
 - `src/font.c`, `src/font_atlas.c` — fonte 8x8 do jogo web (gerada por `tests/gen_font.js`)
 - `tests/softgs/` + `tests/render_screens.c` — roda o `main.c` de verdade sobre um GS por software e salva capturas (artefato `ratmosphere-screens` no CI)
 - `tests/` — testes da lógica, rodam no PC: `./tests/run.sh`
@@ -46,6 +47,6 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
    - [x] Efeitos: partículas, anel de recarga do dash (com flash em silhueta), agulha e asa soltas no nocaute
 3. [x] Física e colisões (portadas de `web/`, com testes)
 4. [x] Até 4 ratinhos, bots com a IA original, combate, pontuação, modos tempo/vidas, menu/pausa/fim, HUD e texto
-5. [ ] Áudio (audsrv)
+5. [x] Áudio: sintetizador em C (blips, ruído e as 4 amostras do jogo web) + audsrv; efeitos nos mesmos pontos do jogo web
 6. [ ] Multitap (hoje: portas 1 e 2)
 7. [ ] Tela cheia 4:3 e overscan (HUD em faixa própria)

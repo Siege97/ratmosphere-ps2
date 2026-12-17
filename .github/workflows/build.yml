@@ -15,7 +15,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ratmosphere-screens
-          path: screens/*.png
+          path: |
+            screens/*.png
+            screens/*.wav
+            screens/*.txt
 
   build:
     runs-on: ubuntu-latest
@@ -24,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build tools
         run: apk add --no-cache make git
+      - name: Ferramentas e módulos do ps2sdk (diagnóstico)
+        run: ls $PS2SDK/bin | head -40; ls $PS2SDK/iop/irx | grep -i -E 'audsrv|libsd|freesd' || true
       - name: Build ELF
         run: make
       - uses: actions/upload-artifact@v4

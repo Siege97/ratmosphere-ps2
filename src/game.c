@@ -60,6 +60,9 @@ char g_over_title[32], g_over_msg[40];
 Popup g_popups[8];
 int g_npopups;
 const char *const GAME_COLOR_NAMES[GAME_MAX_MICE] = { "AZUL", "ROSA", "LARANJA", "VERDE" };
+SfxEvent g_sfx[SFX_QUEUE];
+int g_nsfx;
+static void sfx(int id, int arg) { if (g_nsfx < SFX_QUEUE) { g_sfx[g_nsfx].id = id; g_sfx[g_nsfx].arg = arg; g_nsfx++; } }
 static const int TIMES[4] = { 1, 2, 3, 5 };      /* durações da partida (min) */
 static const int LIVES_OPT[4] = { 3, 5, 7, 9 };  /* vidas por ratinho */
 
@@ -285,6 +288,7 @@ static void on_death(Mouse *m)
         Mouse *a = &g_mice[m->lastAtk];
         a->score++;
         if (g_npopups < 8) { g_popups[g_npopups].mouse = m->lastAtk; g_popups[g_npopups].t = 0; g_npopups++; }
+        if (a->ctl >= 0) sfx(SFX_POINT, 0);
     }
     m->lastAtk = -1;
 }
@@ -309,6 +313,7 @@ static void make_results(int lives)
 static void end_match(void)                             /* modo tempo */
 {
     g_matchT = 0; g_phase = PH_OVER; g_overT = 0;
+    sfx(SFX_ALARM, 0);
     snprintf(g_over_title, sizeof g_over_title, "TEMPO ESGOTADO");
     make_results(0);
     int tops = 0;
@@ -327,6 +332,7 @@ static void check_lives_end(void)                       /* modo vidas */
     g_phase = PH_OVER; g_overT = 0;
     snprintf(g_over_title, sizeof g_over_title, "FIM DE PARTIDA");
     make_results(1);
+    sfx(alive == 1 && g_mice[last].ctl >= 0 ? SFX_WIN : SFX_LOSE, 0);
     if (alive == 1) snprintf(g_over_msg, sizeof g_over_msg, "%s VENCEU!", GAME_COLOR_NAMES[g_mice[last].look]);
     else if (alive == 0) snprintf(g_over_msg, sizeof g_over_msg, "EMPATE!");
     else if (humans_count() == 1) {
@@ -340,6 +346,7 @@ static void pop_balloon(Mouse *m, int i)
 {
     if (m->state != S_ALIVE || !m->balloons[i]) return;
     m->balloons[i] = 0;
+    sfx(SFX_POP, 0);
     fx_burst(m->x + balx(m, i) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
     if (!m->balloons[0] && !m->balloons[1]) { m->state = S_FALLING; m->grounded = 0; m->flapT = 0; m->blink = 0; }
     else m->blink = GRACE;
@@ -357,6 +364,7 @@ static void recharge_dash(Mouse *m)
     if (!m->dashUsed || m->state != S_ALIVE) return;
     m->dashUsed = 0;
     m->ring_on = 1; m->ring_t0 = g_clock;
+    if (m->ctl >= 0) sfx(SFX_RECHARGE, 0);
 }
 
 static void do_flap(Mouse *m, int dir, int nb)
@@ -367,6 +375,7 @@ static void do_flap(Mouse *m, int dir, int nb)
     m->flapT = FLAP_ANIM;
     m->flapCd = FLAP_CD;
     fx_puff(m->x + 3, m->y + 7, 2, 8, 1);
+    if (m->ctl >= 0) sfx(SFX_FLAP, 0);
 }
 
 Input game_make_input_for(int slot, int left, int right, int up, int down, int flap_edge, int dash_edge)
@@ -411,6 +420,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         const float pcx = m->x + 4;
         if (m->y + ANCH + 10 >= 216 && !m->plopped) {            /* tocou a lava: respingo */
             m->plopped = 1; m->sinkT = 0;
+            sfx(SFX_PLOP, 0);
             for (int i = 0; i < 10; i++) {
                 const float a = -3.14159265f / 2 + (game_rndf() - 0.5f) * 1.6f, sp = 35 + game_rndf() * 45;
                 static const int LAVA_C[3] = { 8, 9, 10 };
@@ -446,16 +456,19 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         m->dashT = DASH_TIME_V; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 1; m->dashU = 0; m->dashDir = m->facing;
         fx_puff(m->x + 4, m->y - 1, 4, 4, 0);
+        if (m->ctl >= 0) sfx(SFX_DASH, 0);
     }
     if (alive && inp->dashU && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {
         m->dashT = DASH_TIME_U; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 0; m->dashU = 1; m->dashDir = m->facing;
         fx_puff(m->x + 4, m->y + 8, 4, 4, 1);
+        if (m->ctl >= 0) sfx(SFX_DASH, 0);
     }
     if (alive && inp->dash && !m->dashUsed && m->dashCd <= 0 && m->dashT <= 0) {
         m->dashT = DASH_TIME; m->dashCd = DASH_CD; m->dashUsed = 1; m->dashReload = DASH_RELOAD;
         m->dashV = 0; m->dashU = 0; m->dashDir = inp->dash; m->facing = inp->dash;
         fx_puff(m->x + 4 - inp->dash * 3, m->y + 6, 4, 4, 0);
+        if (m->ctl >= 0) sfx(SFX_DASH, 0);
     }
     if (dir) m->facing = dir;
     if (m->flapCd > 0) m->flapCd -= dt;
@@ -522,7 +535,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     }
     if (hitX) {
         if (hitX->t == T_RUBBER) {
-            m->vx = -dirX * fmaxf(fabsf(m->vx), 52); hitX->flash = 0.12f; end_dash(m); recharge_dash(m);
+            m->vx = -dirX * fmaxf(fabsf(m->vx), 52); hitX->flash = 0.12f; sfx(SFX_BOING, 0); end_dash(m); recharge_dash(m);
         } else m->vx = m->grounded ? 0 : -m->vx * 0.35f;
     }
 
@@ -567,21 +580,22 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         const float dl = m->x + r->ox + r->w - sd->x, dr = sd->x + sd->w - (m->x + r->ox);
         const float du = m->y + r->oy + r->h - sd->y, dd = sd->y + sd->h - (m->y + r->oy);
         const float mn = fminf(fminf(dl, dr), fminf(du, dd));
-        if (mn == du) { m->y -= du; if (r->kind == R_BODY && m->vy > 0) { m->vy = 0; m->grounded = 1; } }
+        if (mn == du) { m->y -= du; if (r->kind == R_BODY && m->vy > 0) { m->vy = 0; m->grounded = 1; m->landType = sd->t; } }
         else if (mn == dd) { m->y += dd; if (m->vy < 0) m->vy = 0; }
         else if (mn == dl) { m->x -= dl; if (m->vx > 0) m->vx = 0; }
         else { m->x += dr; if (m->vx < 0) m->vx = 0; }
     }
     if (landed) {
+        m->landType = landed->t;
         if (landed->t == T_RUBBER) {
-            landed->flash = 0.12f; end_dash(m); recharge_dash(m);
+            landed->flash = 0.12f; sfx(SFX_BOING, 0); end_dash(m); recharge_dash(m);
             if (alive) m->vy = -clampf(fmaxf(vyb * 0.95f, 100), 0, 175);
             else { m->vy = -vyb * 0.55f; if (-m->vy < 34) { m->vy = 0; m->grounded = 1; } }
         } else { m->vy = 0; m->grounded = 1; }
     }
     if (bonked) {
         if (bonked->t == T_RUBBER) {
-            m->vy = fmaxf(fabsf(vyb) * 0.8f, 45); bonked->flash = 0.12f; end_dash(m); recharge_dash(m);
+            m->vy = fmaxf(fabsf(vyb) * 0.8f, 45); bonked->flash = 0.12f; sfx(SFX_BOING, 0); end_dash(m); recharge_dash(m);
         } else if (bonked->t == T_CHAIN) {                 /* corrente: empurra para baixo, força cresce com batidas seguidas */
             m->chainHeat = fminf(25, m->chainHeat + 1);
             const float heatMul = powf(2.0f, (m->chainHeat - 1) / 10.0f);
@@ -594,11 +608,15 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
                 const float dist = fabsf(c->x + 4 - (m->x + 4));
                 if (dist < 48) { c->hit_on = 1; c->hit_t0 = g_clock + dist * 0.003f; c->hit_amp = dist < 12 ? 2.0f : dist < 28 ? 1.6f : 1.0f; }
             }
-        } else if (balBrick) m->vy = fmaxf(fabsf(vyb) * 0.8f, 45) * 0.5f;
-        else m->vy = -vyb * 0.35f;
+            if (m->ctl >= 0) sfx(SFX_CHAIN, 0);
+        } else if (balBrick) { m->vy = fmaxf(fabsf(vyb) * 0.8f, 45) * 0.5f; sfx(SFX_BONK, 0); }
+        else { m->vy = -vyb * 0.35f; sfx(SFX_BONK, 0); }
     }
     if (bodyWall && m->dashCd <= 0) recharge_dash(m);
-    if (m->grounded && !wasGrounded && vyb > 52 && alive) fx_puff(m->x + 4, m->y + 7, 3, 8, 0);   /* poeira do pouso */
+    if (m->grounded && !wasGrounded && vyb > 52 && alive) {          /* poeira do pouso */
+        fx_puff(m->x + 4, m->y + 7, 3, 8, 0);
+        if (m->ctl >= 0) sfx(SFX_LAND, 0);
+    }
 
     if (m->x + 4 < 0) m->x += SCR_W; else if (m->x + 4 >= SCR_W) m->x -= SCR_W;   /* wrap-around */
 
@@ -625,6 +643,8 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         for (int i = 0; i < 2; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
             for (int b = 0; b < 2; b++) if (m->balloons[b]) fx_burst(m->x + balx(m, b) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
             on_death(m);
+            if (m->balloons[0] || m->balloons[1]) sfx(SFX_POP, 0);        /* sem balões não há o que estourar */
+            sfx(SFX_PLUNGE_FALL, 0);
             m->balloons[0] = m->balloons[1] = 0;
             m->state = S_PLUNGE; m->plopped = 0; m->vx = 0; m->grounded = 0; m->blink = 0; m->flapT = 0;
             return;
@@ -635,6 +655,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
         m->state = S_DOWN; m->downT = 1.6f; m->vx = 0; m->vy = 0;
         m->balloons[0] = m->balloons[1] = 0;
         g_shake = 0.25f;
+        sfx(m->landType == T_RUBBER ? SFX_SLAP_SOFT : SFX_SLAP, 0);
         fx_puff(m->x + 4, m->y + 7, 8, 12, 0);
         fx_spawn_debris(m->x, m->y, m->facing, m->look);
     }
@@ -712,6 +733,7 @@ static void body_bounce(void)
         if (a->bumpCd <= 0 && b->bumpCd <= 0) {
             a->bumpCd = b->bumpCd = 0.15f;
             fx_puff((ax + bx) / 2 + 3, (ay + by) / 2 + 3, 3, 4, 0);
+            if (a->ctl >= 0 || b->ctl >= 0) sfx(SFX_BOING, 0);
         }
     }
 }
@@ -769,7 +791,12 @@ void game_step(const Input pads[GAME_MAX_PADS], float dt)
         g_popups[i].t += dt;
         if (g_popups[i].t > 1) { for (int k = i; k < g_npopups - 1; k++) g_popups[k] = g_popups[k + 1]; g_npopups--; }
     }
-    if (g_opts.mode == MODE_TIME) { g_matchT -= dt; if (g_matchT <= 0) end_match(); }
+    if (g_opts.mode == MODE_TIME) {
+        const int pc = (int)ceilf(g_matchT);
+        g_matchT -= dt;
+        if (g_matchT > 0 && g_matchT <= 10 && (int)ceilf(g_matchT) != pc) sfx(SFX_TICK, (int)ceilf(g_matchT) % 2);
+        if (g_matchT <= 0) end_match();
+    }
     else check_lives_end();
     for (int i = 0; i < g_nsolids; i++)
         if (g_solids[i].flash > 0) g_solids[i].flash = fmaxf(0, g_solids[i].flash - dt);
@@ -805,30 +832,31 @@ void game_start(int pad)
 void game_handle_start(int pad)
 {
     if (g_phase == PH_TITLE) game_start(pad);
-    else if (g_phase == PH_PLAY) g_phase = PH_PAUSED;
-    else if (g_phase == PH_PAUSED) g_phase = PH_PLAY;
+    else if (g_phase == PH_PLAY) { g_phase = PH_PAUSED; sfx(SFX_PAUSE, 0); }
+    else if (g_phase == PH_PAUSED) { g_phase = PH_PLAY; sfx(SFX_RESUME, 0); }
     else if (g_phase == PH_OVER && g_overT > 0.6f) game_start(-1);
 }
 
 void game_idle(float dt) { g_clock += dt; if (g_phase == PH_OVER) g_overT += dt; }   /* relógio real: lava e letras animam também nas telas */
 
-void game_menu_move(int d) { g_menu_row = clampi(g_menu_row + d, 0, 2); }
+void game_menu_move(int d) { g_menu_row = clampi(g_menu_row + d, 0, 2); sfx(SFX_MENU_MOVE, 0); }
 
 void game_menu_change(int d)
 {
     if (g_menu_row == 0) {
         const int hs = highest_human() + 1;
         const int n = clampi(g_opts.bots + 1 + d, hs, 4);
-        if (n - 1 != g_opts.bots) set_bots(n - 1);
+        if (n - 1 != g_opts.bots) { set_bots(n - 1); sfx(SFX_MENU_PLAYERS, n); }
     } else if (g_menu_row == 1) {
         g_opts.mode = g_opts.mode == MODE_TIME ? MODE_LIVES : MODE_TIME;
         reset_all();
+        sfx(SFX_MENU_MODE, 0);
     } else if (g_opts.mode == MODE_TIME) {
         const int i = clampi(idx_of(TIMES, g_opts.minutes) + d, 0, 3);
-        if (TIMES[i] != g_opts.minutes) { g_opts.minutes = TIMES[i]; reset_all(); }
+        if (TIMES[i] != g_opts.minutes) { g_opts.minutes = TIMES[i]; reset_all(); sfx(SFX_MENU_VALUE, i); }
     } else {
         const int i = clampi(idx_of(LIVES_OPT, g_opts.lives) + d, 0, 3);
-        if (LIVES_OPT[i] != g_opts.lives) { g_opts.lives = LIVES_OPT[i]; reset_all(); }
+        if (LIVES_OPT[i] != g_opts.lives) { g_opts.lives = LIVES_OPT[i]; reset_all(); sfx(SFX_MENU_VALUE, i); }
     }
 }
 
@@ -841,10 +869,11 @@ int game_pad_slot(int pad)
 void game_toggle_join(int pad)                       /* Select na tela inicial: entra no jogo (próxima vaga livre) ou sai */
 {
     const int cur = game_pad_slot(pad);
-    if (cur >= 0) { g_mice[cur].ctl = -1; return; }
+    if (cur >= 0) { g_mice[cur].ctl = -1; sfx(SFX_LEAVE, 0); return; }
     int slot = -1;
     for (int i = 0; i < GAME_MAX_MICE && slot < 0; i++) if (g_mice[i].ctl < 0) slot = i;
     if (slot < 0) return;
     g_mice[slot].ctl = pad;
     if (slot > g_opts.bots) set_bots(slot);
+    sfx(SFX_JOIN, 0);
 }

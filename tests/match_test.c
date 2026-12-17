@@ -132,6 +132,146 @@ static void test_lives_mode(void)
     CHECK(g_phase == PH_OVER && strcmp(g_over_msg, "EMPATE!") == 0, "sozinho: %s", g_over_msg);
 }
 
+
+/* ---------- eventos de som ---------- */
+static int sfx_count(int id) { int n = 0; for (int i = 0; i < g_nsfx; i++) if (g_sfx[i].id == id) n++; return n; }
+static int sfx_arg(int id) { for (int i = 0; i < g_nsfx; i++) if (g_sfx[i].id == id) return g_sfx[i].arg; return -1; }
+
+static void test_sfx_human_vs_bot(void)
+{
+    game_init(41); g_opts.bots = 1;
+    place(0, 120, 100); place(1, 60, 100);
+    g_nsfx = 0;
+    Input pads[GAME_MAX_PADS] = {{0}};
+    pads[0].flap = 1;
+    game_step(pads, DT);
+    CHECK(sfx_count(SFX_FLAP) == 1, "só o humano bate asas com som (%d)", sfx_count(SFX_FLAP));
+    pads[0].dash = 1; pads[0].flap = 0;
+    g_nsfx = 0;
+    game_step(pads, DT);
+    CHECK(sfx_count(SFX_DASH) == 1, "dash do humano soa");
+
+    game_init(42); g_opts.bots = 1;                      /* bot vs bot: sem som de asas/dash/pouso */
+    g_mice[0].ctl = -1;
+    place(0, 120, 190); place(1, 60, 190);
+    g_nsfx = 0;
+    for (int f = 0; f < 120; f++) game_step(pads, DT);
+    CHECK(sfx_count(SFX_FLAP) == 0 && sfx_count(SFX_DASH) == 0 && sfx_count(SFX_LAND) == 0, "bots não devem fazer som de asas/dash/pouso");
+}
+
+static void test_sfx_combat_and_points(void)
+{
+    game_init(43); g_opts.bots = 1;
+    place(0, 120, 40); place(1, 125, 52);
+    g_nsfx = 0;
+    steps(1);
+    CHECK(sfx_count(SFX_POP) == 1, "estouro deveria soar (%d)", sfx_count(SFX_POP));
+
+    game_init(44); g_opts.bots = 1;                      /* ponto de humano soa; ponto de bot não */
+    g_mice[0].ctl = -1; g_mice[1].ctl = 1;
+    g_mice[0].lastAtk = -1;
+    g_mice[1].lastAtk = 0; g_mice[1].lastAtkT = g_simT;
+    g_nsfx = 0;
+    place(1, 52, 205);
+    for (int f = 0; f < 60 && g_mice[1].state != S_PLUNGE; f++) steps(1);
+    CHECK(g_mice[0].score == 1 && sfx_count(SFX_POINT) == 0, "ponto de bot é silencioso (%d)", sfx_count(SFX_POINT));
+    CHECK(sfx_count(SFX_POP) == 1 && sfx_count(SFX_PLUNGE_FALL) == 1, "lava: estouro e assobio da queda");
+
+    game_init(45); g_opts.bots = 1;
+    g_mice[1].lastAtk = 0; g_mice[1].lastAtkT = g_simT;
+    g_mice[1].ctl = 1;
+    g_nsfx = 0;
+    place(1, 52, 205);
+    for (int f = 0; f < 60 && g_mice[1].state != S_PLUNGE; f++) steps(1);
+    CHECK(sfx_count(SFX_POINT) == 1, "ponto de humano soa (%d)", sfx_count(SFX_POINT));
+    for (int f = 0; f < 60 && !g_mice[1].plopped; f++) steps(1);
+    CHECK(sfx_count(SFX_PLOP) == 1, "mergulho na lava: plop (%d)", sfx_count(SFX_PLOP));
+}
+
+static void fall_onto(float x, float y)
+{
+    game_init(46); g_opts.bots = 0;
+    Mouse *m = &g_mice[0];
+    place(0, x, y);
+    m->balloons[0] = m->balloons[1] = 0; m->state = S_FALLING;
+    g_nsfx = 0;
+}
+
+static void test_sfx_slaps(void)
+{
+    fall_onto(80, 150);                                   /* tijolo (72..112, y=208) */
+    int slap = 0, soft = 0;
+    for (int f = 0; f < 60 * 4 && g_mice[0].state != S_DOWN; f++) { steps(1); slap += sfx_count(SFX_SLAP); soft += sfx_count(SFX_SLAP_SOFT); g_nsfx = 0; }
+    CHECK(g_mice[0].state == S_DOWN && slap == 1 && soft == 0, "tijolo: tapa normal (estado %d, %d/%d)", g_mice[0].state, slap, soft);
+
+    fall_onto(120, 150);                                  /* gosma (112..144, y=208): quica e acaba abafado */
+    slap = soft = 0;
+    int boing = 0;
+    for (int f = 0; f < 60 * 8 && g_mice[0].state != S_DOWN; f++) { steps(1); slap += sfx_count(SFX_SLAP); soft += sfx_count(SFX_SLAP_SOFT); boing += sfx_count(SFX_BOING); g_nsfx = 0; }
+    CHECK(g_mice[0].state == S_DOWN && soft == 1 && slap == 0, "gosma: tapa abafado (estado %d, %d/%d)", g_mice[0].state, slap, soft);
+    CHECK(boing >= 1, "gosma: quique com boing (%d)", boing);
+}
+
+static void test_sfx_match_flow(void)
+{
+    game_init(47); g_opts.bots = 1;
+    g_matchT = 3.5f;
+    g_nsfx = 0;
+    int ticks = 0, first_arg = -1, alarm = 0;
+    for (int f = 0; f < 60 * 4 && g_phase == PH_PLAY; f++) {
+        steps(1);
+        const int n = sfx_count(SFX_TICK);
+        if (n && first_arg < 0) first_arg = sfx_arg(SFX_TICK);
+        ticks += n; alarm += sfx_count(SFX_ALARM);
+        g_nsfx = 0;
+    }
+    CHECK(ticks == 3, "tique a cada segundo entre 3 e 1 (%d)", ticks);
+    CHECK(first_arg == 1, "o 1º tique (3 s) alterna com o agudo = arg %d (3 %% 2 = 1)", first_arg);
+    CHECK(alarm == 1, "alarme ao fim do tempo (%d)", alarm);
+
+    game_init(48); g_opts.bots = 1;                      /* modo vidas: vitória do humano soa WIN; derrota LOSE */
+    g_opts.mode = MODE_LIVES; g_mice[1].lives = 1;
+    g_nsfx = 0;
+    g_mice[1].ctl = 1;                                    /* pad parado na lava: o bot voaria para fora */
+    place(1, 52, 205);
+    int win = 0, lose = 0;
+    for (int f = 0; f < 60 * 6 && g_phase == PH_PLAY; f++) { steps(1); win += sfx_count(SFX_WIN); lose += sfx_count(SFX_LOSE); g_nsfx = 0; }
+    CHECK(g_phase == PH_OVER && win == 1 && lose == 0, "humano vence: fanfarra (%d/%d, fase %d)", win, lose, g_phase);
+
+    game_init(49); g_opts.bots = 1;
+    g_opts.mode = MODE_LIVES; g_mice[0].lives = 1;
+    place(0, 52, 205);
+    win = lose = 0;
+    for (int f = 0; f < 60 * 6 && g_phase == PH_PLAY; f++) { steps(1); win += sfx_count(SFX_WIN); lose += sfx_count(SFX_LOSE); g_nsfx = 0; }
+    CHECK(g_phase == PH_OVER && win == 0 && lose == 1, "humano perde: derrota (%d/%d)", win, lose);
+}
+
+static void test_sfx_menu(void)
+{
+    game_init(50);
+    game_to_title();
+    g_nsfx = 0;
+    game_menu_move(+1);
+    CHECK(sfx_count(SFX_MENU_MOVE) == 1, "mover no menu soa");
+    g_menu_row = 0; g_opts.bots = 1; g_nsfx = 0;
+    game_menu_change(+1);
+    CHECK(sfx_count(SFX_MENU_PLAYERS) == 1 && sfx_arg(SFX_MENU_PLAYERS) == 3, "jogadores: som com n=3 (arg %d)", sfx_arg(SFX_MENU_PLAYERS));
+    g_nsfx = 0; g_menu_row = 0; g_opts.bots = 3;
+    game_menu_change(+1);
+    CHECK(g_nsfx == 0, "no limite do menu não soa");
+    g_menu_row = 1; game_menu_change(+1);
+    CHECK(sfx_count(SFX_MENU_MODE) == 1, "modo soa");
+    g_nsfx = 0; game_toggle_join(0);                      /* o pad 0 já controla a vaga 0: sai primeiro */
+    CHECK(sfx_count(SFX_LEAVE) == 1, "sair soa");
+    g_nsfx = 0; game_toggle_join(0);
+    CHECK(sfx_count(SFX_JOIN) == 1, "entrar soa");
+    game_start(0); g_nsfx = 0;
+    game_handle_start(0);
+    CHECK(sfx_count(SFX_PAUSE) == 1, "pausa soa");
+    g_nsfx = 0; game_handle_start(0);
+    CHECK(sfx_count(SFX_RESUME) == 1, "continuar soa");
+}
+
 static void test_menu(void)
 {
     game_init(31);
@@ -236,6 +376,11 @@ int main(void)
     test_time_end_and_restart();
     test_lives_mode();
     test_menu();
+    test_sfx_human_vs_bot();
+    test_sfx_combat_and_points();
+    test_sfx_slaps();
+    test_sfx_match_flow();
+    test_sfx_menu();
     test_bots_stats();
     test_fuzz_multi();
     printf(fails ? "%d teste(s) de jogabilidade falharam\n" : "jogabilidade: todos os testes passaram\n", fails);

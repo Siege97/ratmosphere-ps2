@@ -4,6 +4,9 @@
  * e a fonte são gerados em código (sprites.c, scenery.c, effects.c, font*.c); tudo isso é testado no PC contra o
  * jogo web. Aqui só há desenho e leitura de controle. Cena em escala 2x.
  *
+ * Som: audio.c sintetiza os efeitos (blips, ruído e as 4 amostras do jogo web) e o audsrv toca. Se o áudio não
+ * iniciar, o jogo segue em silêncio.
+ *
  * Controles (controles nas portas 1 e 2):
  *   D-pad = mover / direção do dash     X ou O = bater asas     Quadrado ou Triângulo = dash (com ↑ ou ↓ = dash vertical)
  *   Start = iniciar / pausar / continuar / reiniciar
@@ -19,18 +22,66 @@
 #include <gsKit.h>
 #include <dmaKit.h>
 #include <libpad.h>
+#include <audsrv.h>
 #include <math.h>
 #include "game.h"
 #include "sprites.h"
 #include "scenery.h"
 #include "effects.h"
 #include "font.h"
+#include "audio.h"
 
 #define SCALE 2
 #define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
 #define HUD_DY 8                              /* o HUD do jogo web é uma faixa própria; aqui fica sobre o teto (provisório) */
 
 static char padBuf[NPADS][256] __attribute__((aligned(64)));
+
+/* ---------- som (audsrv; os módulos IOP vão embutidos no ELF) ---------- */
+extern unsigned char audsrv_irx[];
+extern unsigned int size_audsrv_irx;
+#ifndef MAX_VOLUME
+#define MAX_VOLUME 0x3fff
+#endif
+#define AUDIO_FRAME_BYTES 1600                /* margem de ~2 quadros de áudio (estéreo de 16 bits) */
+static int audio_ok;
+static int audio_cap;                          /* bytes do buffer do audsrv */
+
+static void init_audio(void)
+{
+    int ret = 0;
+    SifLoadModule("rom0:LIBSD", 0, NULL);
+    SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
+    if (audsrv_init() != 0) { printf("audio: audsrv_init falhou, seguindo sem som\n"); return; }
+    audsrv_fmt_t fmt;
+    fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
+    if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { printf("audio: formato recusado, seguindo sem som\n"); return; }
+    audsrv_set_volume(MAX_VOLUME);
+    audio_cap = audsrv_available();
+    if (audio_cap < 4096) { printf("audio: buffer do audsrv pequeno demais (%d)\n", audio_cap); return; }
+    audio_init();
+    audio_ok = 1;
+}
+
+/* leva os eventos de som da lógica ao sintetizador e mantém o buffer do audsrv cheio (~3 quadros de folga) */
+static void pump_audio(void)
+{
+    for (int i = 0; i < g_nsfx; i++) audio_play(g_sfx[i].id, g_sfx[i].arg);
+    g_nsfx = 0;
+    if (!audio_ok) return;
+    static int16_t mono[2400], st[4800];
+    int target = 3 * AUDIO_FRAME_BYTES * 2;        /* 9600 bytes = 2400 amostras estéreo */
+    if (target > audio_cap / 2) target = audio_cap / 2;
+    const int avail = audsrv_available();
+    int want = target - (audio_cap - avail);       /* bytes que faltam para chegar ao nível alvo */
+    if (want > avail) want = avail;
+    int n = want / 4;                              /* amostras estéreo */
+    if (n > 2400) n = 2400;
+    if (n < 64) return;
+    audio_mix(mono, n);
+    for (int i = 0; i < n; i++) st[2 * i] = st[2 * i + 1] = mono[i];
+    audsrv_play_audio((const char *)st, n * 4);
+}
 
 static void init_pad(void)
 {
@@ -419,6 +470,7 @@ int main(void)
 {
     SifInitRpc(0);
     init_pad();
+    init_audio();
 
     GSGLOBAL *gs = gsKit_init_global();
     gs->PrimAlphaEnable = GS_SETTING_ON;                           /* transparência dos sprites */
@@ -481,6 +533,7 @@ int main(void)
         }
         if (g_phase == PH_PLAY) game_step(pads, dt);
         else game_idle(dt);
+        pump_audio();
 
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         View sv = v;                                                       /* a cena treme quando alguém bate no chão */

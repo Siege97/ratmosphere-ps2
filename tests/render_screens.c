@@ -79,6 +79,14 @@ static void on_frame(int f)
 
 static void finish(void)
 {
+    char wav[512];
+    int pk = 0;
+    snprintf(wav, sizeof wav, "%s/%d_audio.wav", outdir, scenario);
+    softgs_audio_wav(wav, &pk);
+    printf("audio enviado ao audsrv: pico %d, quadros sem dados (underrun) %d\n", pk, softgs_audio_underruns);
+    CHECK(softgs_audio_underruns == 0, "o buffer de audio esvaziou %d vezes", softgs_audio_underruns);
+    CHECK(pk > 500, "nenhum som chegou ao audsrv (pico %d)", pk);
+    CHECK(pk < 30000, "som alto demais (pico %d)", pk);
     printf("VRAM de texturas: %d KB (sobram ~1700 KB depois dos 2 buffers de video)\n", softgs_vram_used / 1024);
     if (softgs_vram_used > 1700 * 1024) { printf("FALHOU: texturas demais para a VRAM\n"); fails++; }
     printf(fails ? "capturas: %d falha(s)\n" : "capturas: ok (cenario %d)\n", fails ? fails : scenario);

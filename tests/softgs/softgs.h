@@ -40,7 +40,7 @@ struct padButtonStatus { u16 btns; };
 #define GS_SETREG_RGBAQ(r, g, b, a, q) ((u32)(r) | ((u32)(g) << 8) | ((u32)(b) << 16) | ((u32)(a) << 24))
 #define GS_SETREG_ALPHA(a, b, c, d, e) 0
 
-int SifLoadModule(const char *, int, void *); void SifInitRpc(int); void FlushCache(int);
+int SifLoadModule(const char *, int, void *); int SifExecModuleBuffer(void *, u32, u32, const char *, int *); void SifInitRpc(int); void FlushCache(int);
 int padInit(int); int padPortOpen(int, int, void *); int padGetState(int, int); int padRead(int, int, struct padButtonStatus *);
 GSGLOBAL *gsKit_init_global(void); void dmaKit_init(int, int, int, int, int, int); void dmaKit_chan_init(int);
 void gsKit_init_screen(GSGLOBAL *); void gsKit_mode_switch(GSGLOBAL *, int);
@@ -58,4 +58,6 @@ extern u16 (*softgs_pad)(int frame, int port);              /* botões apertados
 extern void (*softgs_on_frame)(int frame);                  /* chamado ao terminar cada quadro */
 int softgs_dump_png(const char *path);                      /* salva o quadro atual */
 extern int softgs_vram_used;                                /* bytes de textura alocados */
+extern int softgs_audio_underruns;                          /* quadros em que o buffer de áudio esvaziou (depois do 3º) */
+int softgs_audio_wav(const char *path, int *peak);           /* salva o que o jogo enviou ao audsrv (canal esquerdo, mono) */
 #endif
