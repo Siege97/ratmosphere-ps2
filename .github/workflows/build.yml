@@ -31,7 +31,11 @@ jobs:
         run: ls $PS2SDK/bin | head -40; ls $PS2SDK/iop/irx | grep -i -E 'audsrv|libsd|freesd' || true
       - name: Build ELF
         run: make
+      - name: Build ELF sem som (para diagnosticar se o problema é o áudio)
+        run: rm -f src/main.o && make NO_AUDIO=1 EE_BIN=ratmosphere-sem-som.elf
       - uses: actions/upload-artifact@v4
         with:
           name: ratmosphere-elf
-          path: ratmosphere.elf
+          path: |
+            ratmosphere.elf
+            ratmosphere-sem-som.elf

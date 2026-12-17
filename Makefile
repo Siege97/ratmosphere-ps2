@@ -1,18 +1,24 @@
 EE_BIN = ratmosphere.elf
 EE_OBJS = src/main.o src/game.o src/sprites.o src/scenery.o src/effects.o src/font.o src/font_atlas.o \
-          src/audio.o src/audio_data.o audsrv_irx.o
+          src/audio.o src/audio_data.o audsrv_irx.o freesd_irx.o
 EE_LIBS = -lgskit -ldmakit -lpad -laudsrv -lc -lkernel -lm
 EE_INCS += -I$(PS2DEV)/gsKit/include
+ifdef NO_AUDIO
+EE_CFLAGS += -DNO_AUDIO
+endif
 EE_LDFLAGS += -L$(PS2DEV)/gsKit/lib
 
 all: $(EE_BIN)
 
 clean:
-	rm -f $(EE_BIN) $(EE_OBJS) audsrv_irx.c
+	rm -f $(EE_BIN) $(EE_OBJS) audsrv_irx.c freesd_irx.c
 
 # módulo IOP do audsrv embutido no ELF (o ELF roda de qualquer lugar: OPL, pendrive, ULaunchELF)
 audsrv_irx.c: $(PS2SDK)/iop/irx/audsrv.irx
 	$(PS2SDK)/bin/bin2c $< $@ audsrv_irx
+
+freesd_irx.c: $(PS2SDK)/iop/irx/freesd.irx
+	$(PS2SDK)/bin/bin2c $< $@ freesd_irx
 
 include $(PS2SDK)/samples/Makefile.pref
 include $(PS2SDK)/samples/Makefile.eeglobal

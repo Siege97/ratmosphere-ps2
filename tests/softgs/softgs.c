@@ -16,6 +16,8 @@ int softgs_vram_used;
 int softgs_audio_underruns;
 unsigned char audsrv_irx[16];
 unsigned int size_audsrv_irx = 16;
+unsigned char freesd_irx[16];
+unsigned int size_freesd_irx = 16;
 
 /* audsrv simulado: buffer circular de 16 KB que o "hardware" esvazia a cada quadro (48000 Hz / 60 = 800 amostras estéreo) */
 #define AUD_CAP 16384
@@ -24,7 +26,7 @@ static int aud_fill, aud_started;
 static int16_t *aud_rec;                                   /* gravação do canal esquerdo */
 static int aud_rec_n, aud_rec_cap = 48000 * 30;
 
-int SifExecModuleBuffer(void *p, u32 n, u32 a, const char *args, int *r) { (void)p; (void)n; (void)a; (void)args; if (r) *r = 0; return 0; }
+int SifExecModuleBuffer(void *p, u32 n, u32 a, const char *args, int *r) { (void)p; (void)n; (void)a; (void)args; if (r) *r = 0; return 7; }   /* id do módulo > 0, residente */
 int audsrv_init(void) { aud_rec = calloc(aud_rec_cap, sizeof(int16_t)); return 0; }
 int audsrv_set_format(audsrv_fmt_t *f) { return f->freq == 48000 && f->bits == 16 && f->channels == 2 ? 0 : -1; }
 int audsrv_set_volume(int v) { (void)v; return 0; }

@@ -40,27 +40,40 @@ static char padBuf[NPADS][256] __attribute__((aligned(64)));
 /* ---------- som (audsrv; os módulos IOP vão embutidos no ELF) ---------- */
 extern unsigned char audsrv_irx[];
 extern unsigned int size_audsrv_irx;
+extern unsigned char freesd_irx[];
+extern unsigned int size_freesd_irx;
 #ifndef MAX_VOLUME
 #define MAX_VOLUME 0x3fff
 #endif
 #define AUDIO_FRAME_BYTES 1600                /* margem de ~2 quadros de áudio (estéreo de 16 bits) */
 static int audio_ok;
 static int audio_cap;                          /* bytes do buffer do audsrv */
+static const char *audio_status = "SOM: DESLIGADO";   /* mostrado na tela inicial, para diagnóstico */
 
+/* Sobe o som sem nunca travar a inicialização: a audsrv_init() da biblioteca gira para sempre se o módulo do audsrv não
+   estiver rodando no IOP, então ela só é chamada depois de confirmar que freesd e audsrv carregaram e ficaram residentes. */
 static void init_audio(void)
 {
+#ifdef NO_AUDIO
+    audio_status = "SOM: DESLIGADO (BUILD)";
+    return;
+#else
     int ret = 0;
-    SifLoadModule("rom0:LIBSD", 0, NULL);
-    SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
-    if (audsrv_init() != 0) { printf("audio: audsrv_init falhou, seguindo sem som\n"); return; }
+    int id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);       /* libsd livre: não depende da BIOS */
+    if (id < 0 || ret != 0) { audio_status = "SOM: FALHOU (FREESD)"; return; }
+    id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
+    if (id < 0 || ret != 0) { audio_status = "SOM: FALHOU (AUDSRV)"; return; }
+    if (audsrv_init() != 0) { audio_status = "SOM: FALHOU (INIT)"; return; }
     audsrv_fmt_t fmt;
     fmt.freq = AUDIO_RATE; fmt.bits = 16; fmt.channels = 2;
-    if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { printf("audio: formato recusado, seguindo sem som\n"); return; }
+    if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_status = "SOM: FALHOU (FORMATO)"; return; }
     audsrv_set_volume(MAX_VOLUME);
     audio_cap = audsrv_available();
-    if (audio_cap < 4096) { printf("audio: buffer do audsrv pequeno demais (%d)\n", audio_cap); return; }
+    if (audio_cap < 4096) { audio_status = "SOM: FALHOU (BUFFER)"; return; }
     audio_init();
     audio_ok = 1;
+    audio_status = "SOM: LIGADO";
+#endif
 }
 
 /* leva os eventos de som da lógica ao sintetizador e mantém o buffer do audsrv cheio (~3 quadros de folga) */
@@ -437,6 +450,7 @@ static void draw_overlay(const View *v)
         }
         if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 186, 8, 7);
         draw_text_c(v, "SELECT ENTRA OU SAI", 204, 8, 13);
+        draw_text(v, audio_status, 3, 214, 8, 13);
     } else if (g_phase == PH_PAUSED) {
         draw_text_c(v, "PAUSADO", 84, 16, 10);
         draw_text_c(v, "START CONTINUA", 116, 8, 7);
@@ -470,7 +484,6 @@ int main(void)
 {
     SifInitRpc(0);
     init_pad();
-    init_audio();
 
     GSGLOBAL *gs = gsKit_init_global();
     gs->PrimAlphaEnable = GS_SETTING_ON;                           /* transparência dos sprites */
@@ -497,6 +510,17 @@ int main(void)
 
     View v = { gs, (gs->Width - SCR_W * SCALE) / 2, (gs->Height - SCR_H * SCALE) / 2 };
     const float dt = gs->Mode == GS_MODE_PAL ? 1.0f / 50.0f : 1.0f / 60.0f;
+
+    /* primeiro quadro na tela, só depois o som: se algo travar ali, o jogo já aparece com "INICIANDO SOM" */
+    for (int k = 0; k < 2; k++) {
+        gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
+        draw_background(&v);
+        draw_text_c(&v, "RATMOSPHERE", 96, 16, 10);
+        draw_text_c(&v, "INICIANDO SOM...", 128, 8, 7);
+        gsKit_queue_exec(gs);
+        gsKit_sync_flip(gs);
+    }
+    init_audio();
 
     game_init(0x2F6E2B1u);
     g_opts.bots = 1; g_opts.mode = MODE_TIME; g_opts.minutes = 2; g_opts.lives = 3;    /* padrões do jogo web */
