@@ -1,14 +1,14 @@
 /*
  * Ratmosphere - lógica do jogo (sem dependências de PS2: compila em qualquer C99).
  * Port de web/ratmosphere-alpha-0.133.html: física, colisões, bots, combate, pontuação, modos e menu.
- * Unidades: pixels do jogo (tela 256x224) e segundos.
+ * Unidades: pixels do jogo (tela 320x224, 4:3 com pixels 2x inteiros) e segundos.
  */
 #ifndef GAME_H
 #define GAME_H
 
-#define SCR_W 256
+#define SCR_W 320            /* o jogo web tem 256: a fase original fica no centro (+32 px) e ganha 32 px de cada lado */
 #define SCR_H 224
-#define MAX_SOLIDS 64
+#define MAX_SOLIDS 96
 #define GAME_MAX_MICE 4              /* azul, rosa, laranja, verde */
 #define GAME_MAX_PADS 4
 #define GAME_GRAVITY 285.0f          /* px/s^2 (também usada pelos detritos) */

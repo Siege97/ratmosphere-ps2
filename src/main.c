@@ -34,7 +34,9 @@
 
 #define SCALE 2
 #define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
-#define HUD_DY 8                              /* o HUD do jogo web é uma faixa própria; aqui fica sobre o teto (provisório) */
+#define SAFE_X 16                             /* margem de overscan (~5% de 640x448 em pixels de jogo): textos e HUD ficam dentro dela */
+#define SAFE_Y 11
+#define HUD_DY 12                             /* o HUD do jogo web é uma faixa própria; aqui fica sobre o teto, dentro da margem segura */
 
 static char padBuf[NPADS][256] __attribute__((aligned(64)));
 
@@ -434,11 +436,11 @@ static void draw_hud(const View *v)
         char ts[24];
         snprintf(ts, sizeof ts, "%d:%02d", t / 60, t % 60);
         const int low = t <= 10 && g_phase == PH_PLAY && ((int)floorf(g_clock * 3)) % 2 == 0;
-        draw_text(v, ts, 5, 4 + HUD_DY, 8, low ? 8 : 7);
-    } else draw_text(v, "VIDAS", 3, 4 + HUD_DY, 8, 13);
+        draw_text(v, ts, SAFE_X + 2, 4 + HUD_DY, 8, low ? 8 : 7);
+    } else draw_text(v, "VIDAS", SAFE_X, 4 + HUD_DY, 8, 13);
     for (int i = 0; i < game_nactive(); i++) {
         const Mouse *m = &g_mice[i];
-        const int x0 = 50 + i * 52;
+        const int x0 = SAFE_X + 54 + i * 56;
         char s[8];
         cur_alpha = m->state == S_OUT ? 38 : 0x80;
         mini_mouse(v, m->look, (float)x0, (float)(5 + HUD_DY));
@@ -467,7 +469,7 @@ static void draw_overlay(const View *v)
     if (g_phase == PH_TITLE) {
         for (int sl = 0; sl < game_nactive(); sl++) {              /* ratinho de cada vaga ativa, com a origem do controle */
             const Mouse *m = &g_mice[sl];
-            const int cx = 32 + sl * 64;
+            const int cx = 64 + sl * 64;
             int fx, fy;
             sprites_frame_cell(WING_MID, 0, EYES_OPEN, 0, &fx, &fy);
             tsprite(v, &tex_mouse[m->look], (float)(cx - 32), 34 + jsr(sinf(g_clock * 3 + sl) * 2), 48, 40,
@@ -493,9 +495,9 @@ static void draw_overlay(const View *v)
             snprintf(s, sizeof s, "<  %.30s  >", rows[i]);
             draw_text_c(v, s, (float)(130 + i * 16), 8, i == g_menu_row ? 10 : 13);
         }
-        if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 186, 8, 7);
-        draw_text_c(v, "SELECT ENTRA OU SAI", 204, 8, 13);
-        draw_text(v, audio_status(), 3, 214, 8, 13);
+        if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 178, 8, 7);
+        draw_text_c(v, "SELECT ENTRA OU SAI", 192, 8, 13);
+        draw_text(v, audio_status(), SAFE_X, SCR_H - SAFE_Y - 8, 8, 13);
     } else if (g_phase == PH_PAUSED) {
         draw_text_c(v, "PAUSADO", 84, 16, 10);
         draw_text_c(v, "START CONTINUA", 116, 8, 7);
@@ -507,10 +509,10 @@ static void draw_overlay(const View *v)
             const Result *r = &g_results[i];
             const float y = (float)(94 + i * 16);
             const int col = r->me ? 10 : 7;
-            mini_mouse(v, r->look, 64, y + 1);
-            draw_text(v, GAME_COLOR_NAMES[r->look], 82, y, 8, col);
+            mini_mouse(v, r->look, 96, y + 1);
+            draw_text(v, GAME_COLOR_NAMES[r->look], 114, y, 8, col);
             snprintf(s, sizeof s, "%d", r->val);
-            draw_text(v, s, (float)(196 - font_text_w(s, 8)), y, 8, col);
+            draw_text(v, s, (float)(228 - font_text_w(s, 8)), y, 8, col);
         }
         if (g_overT > 0.6f && blink_on) draw_text_c(v, "START REINICIA", 176, 8, 7);
         draw_text_c(v, "SELECT VOLTA AO MENU", 192, 8, 13);

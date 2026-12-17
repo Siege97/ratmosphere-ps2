@@ -73,18 +73,20 @@ static void draw_spike(Sink *g, int x, int y)
 }
 
 /* tijolos do cenário: x, y, w, h (já com a "arte" do chão recortada nas bordas da tela) */
-static const int BRICKS[9][4] = {
-    { 0, 208, 48, 16 }, { 72, 208, 40, 16 }, { 144, 208, 40, 16 }, { 208, 208, 48, 16 },
-    { 38, 160, 28, 8 }, { 190, 160, 28, 8 }, { 112, 112, 32, 8 }, { 26, 72, 20, 8 }, { 210, 72, 20, 8 }
+#define NBRICKS 11
+static const int BRICKS[NBRICKS][4] = {
+    { 0, 208, 80, 16 }, { 104, 208, 40, 16 }, { 176, 208, 40, 16 }, { 240, 208, 80, 16 },
+    { 70, 160, 28, 8 }, { 222, 160, 28, 8 }, { 144, 112, 32, 8 }, { 58, 72, 20, 8 }, { 242, 72, 20, 8 },
+    { 10, 112, 26, 8 }, { 284, 112, 26, 8 }
 };
 
 /* posições dos espinhos (mesmas de game.c; tabela própria para o fundo não depender da ordem de inicialização) */
-static const int SPIKES[2][2] = { { 64, 20 }, { 188, 20 } };
+static const int SPIKES[2][2] = { { 96, 20 }, { 220, 20 } };
 
 void scenery_paint_background(FillFn fn, void *ctx)
 {
     Sink g = { fn, ctx, 1.0 };
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < NBRICKS; i++) {
         draw_bricks(&g, BRICKS[i][0], BRICKS[i][1] + 4, BRICKS[i][2], BRICKS[i][3] - 4);
         draw_grass(&g, BRICKS[i][0], BRICKS[i][1], BRICKS[i][2]);
     }

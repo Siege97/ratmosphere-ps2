@@ -10,8 +10,8 @@
 #include <stdint.h>
 #include "game.h"
 
-#define BG_TEX_W 256
-#define BG_TEX_H 256           /* a tela do jogo usa as 224 primeiras linhas */
+#define BG_TEX_W 512           /* potência de 2 para o GS; a tela do jogo usa as 320 primeiras colunas */
+#define BG_TEX_H 256           /* e as 224 primeiras linhas */
 
 /* preenche um retângulo com a cor da paleta PICO-8 (pal_idx) e opacidade alpha (0..1) */
 typedef void (*FillFn)(void *ctx, int x, int y, int w, int h, int pal_idx, double alpha);

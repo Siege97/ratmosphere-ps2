@@ -94,29 +94,32 @@ static int nspawns;
 static void build_level(void)
 {
     g_nsolids = 0;
-    add(-32, -24, 320, 24, T_WALL);
-    add(-32, 208, 80, 16, T_BRICK);
-    add(72, 208, 40, 16, T_BRICK);
-    add(144, 208, 40, 16, T_BRICK);
-    add(208, 208, 80, 16, T_BRICK);
-    add(38, 160, 28, 8, T_BRICK);
-    add(190, 160, 28, 8, T_BRICK);
-    add(112, 112, 32, 8, T_BRICK);
-    add(26, 72, 20, 8, T_BRICK);
-    add(210, 72, 20, 8, T_BRICK);
-    for (int i = 0; i < 4; i++) add(112 + 8 * i, 208, 8, 8, T_RUBBER);
-    for (int i = 0; i < 4; i++) add(112 + 8 * i, 216, 8, 8, T_RUBBER);
-    add(60, 128, 8, 8, T_RUBBER);
-    add(68, 128, 8, 8, T_RUBBER);
-    add(180, 128, 8, 8, T_RUBBER);
-    add(188, 128, 8, 8, T_RUBBER);
-    add(64, 20, 8, 8, T_SPIKE);
-    add(188, 20, 8, 8, T_SPIKE);
+    /* a fase do jogo web (256 px) ocupa o centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado */
+    add(-32, -24, 384, 24, T_WALL);
+    add(-32, 208, 112, 16, T_BRICK);
+    add(104, 208, 40, 16, T_BRICK);
+    add(176, 208, 40, 16, T_BRICK);
+    add(240, 208, 112, 16, T_BRICK);
+    add(70, 160, 28, 8, T_BRICK);
+    add(222, 160, 28, 8, T_BRICK);
+    add(144, 112, 32, 8, T_BRICK);
+    add(58, 72, 20, 8, T_BRICK);
+    add(242, 72, 20, 8, T_BRICK);
+    add(10, 112, 26, 8, T_BRICK);                                /* novas: espelhadas em torno de x = 160 */
+    add(284, 112, 26, 8, T_BRICK);
+    for (int i = 0; i < 4; i++) add(144 + 8 * i, 208, 8, 8, T_RUBBER);
+    for (int i = 0; i < 4; i++) add(144 + 8 * i, 216, 8, 8, T_RUBBER);
+    add(92, 128, 8, 8, T_RUBBER);
+    add(100, 128, 8, 8, T_RUBBER);
+    add(212, 128, 8, 8, T_RUBBER);
+    add(220, 128, 8, 8, T_RUBBER);
+    add(96, 20, 8, 8, T_SPIKE);
+    add(220, 20, 8, 8, T_SPIKE);
     for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
 
     memset(g_pits, 0, sizeof g_pits);
-    g_pits[0].x = 48;  g_pits[0].y = 214; g_pits[0].w = 24; g_pits[0].h = 40;
-    g_pits[1].x = 184; g_pits[1].y = 214; g_pits[1].w = 24; g_pits[1].h = 40;
+    g_pits[0].x = 80;  g_pits[0].y = 214; g_pits[0].w = 24; g_pits[0].h = 40;
+    g_pits[1].x = 216; g_pits[1].y = 214; g_pits[1].w = 24; g_pits[1].h = 40;
 
     nspawns = 0;
     for (int i = 0; i < g_nsolids; i++)

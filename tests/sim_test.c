@@ -48,7 +48,7 @@ static void test_flap_rises_and_chain_pushes_down(void)
 static void test_walk_into_pit_plunges_and_respawns(void)
 {
     game_init(3);
-    g_mouse.x = 30; g_mouse.y = 200; g_mouse.state = S_ALIVE; g_mouse.balloons[0] = g_mouse.balloons[1] = 1;
+    g_mouse.x = 62; g_mouse.y = 200; g_mouse.state = S_ALIVE; g_mouse.balloons[0] = g_mouse.balloons[1] = 1;
     g_mouse.blink = 0;
     Input in = none(); in.dir = 1;
     int plunged = 0;
@@ -153,7 +153,7 @@ static void test_effects(void)
 
     /* lava: respingo ao cair e bolhas enquanto afunda */
     game_init(14);
-    g_mouse.x = 52; g_mouse.y = 205; g_mouse.blink = 0;
+    g_mouse.x = 84; g_mouse.y = 205; g_mouse.blink = 0;
     fx_clear();
     int splash = 0;
     for (int fr = 0; fr < 60 * 2; fr++) { step1(&idle, DT); if (g_mouse.plopped && g_nfx >= 10) splash = 1; }

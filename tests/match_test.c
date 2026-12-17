@@ -12,11 +12,12 @@ static int fails = 0;
 static Input idle_pads[GAME_MAX_PADS];
 static void steps(int n) { for (int i = 0; i < n; i++) game_step(idle_pads, DT); }
 
+#define LEVEL_DX 32                                   /* a fase de 256 px do jogo web fica deslocada +32 no campo de 320 */
 /* coloca o ratinho i no ar, com balões e sem proteção */
 static void place(int i, float x, float y)
 {
     Mouse *m = &g_mice[i];
-    m->x = x; m->y = y; m->vx = m->vy = 0; m->state = S_ALIVE; m->grounded = 0;
+    m->x = x + LEVEL_DX; m->y = y; m->vx = m->vy = 0; m->state = S_ALIVE; m->grounded = 0;   /* x em coordenadas da fase do jogo web */
     m->balloons[0] = m->balloons[1] = 1; m->blink = 0; m->stabCd = 0; m->cen = 0;
 }
 static int nballoons(int i) { return g_mice[i].balloons[0] + g_mice[i].balloons[1]; }

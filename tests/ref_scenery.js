@@ -8,7 +8,40 @@ const palSrc = html.match(/const PAL = \[[^\]]*\];/)[0];
 const a = html.indexOf('/* ---------- Fase (tiles de 8 px)');
 const b = html.indexOf('/* ---------- Física');
 if (a < 0 || b < 0) { console.error('marcadores do bloco Fase não encontrados'); process.exit(2); }
-const region = html.slice(a, b);
+let region = html.slice(a, b);
+
+// O port para PS2 usa um campo de 320 px (4:3 com pixels 2x): a fase do web fica deslocada +32 e ganha
+// chão nas bordas e uma plataforma de cada lado. As funções de desenho são as ORIGINAIS; só a lista de
+// sólidos e os buracos mudam (e precisam ser iguais a src/game.c e src/scenery.c).
+const NEWSOL = `const solids = [
+    { x: -32, y: -24, w: 384, h: 24, t: 'wall' },
+    { x: -32, y: 208, w: 112, h: 16, t: 'brick', art: [0, 208, 80, 16] },
+    { x: 104, y: 208, w: 40, h: 16, t: 'brick', art: [104, 208, 40, 16] },
+    { x: 176, y: 208, w: 40, h: 16, t: 'brick', art: [176, 208, 40, 16] },
+    { x: 240, y: 208, w: 112, h: 16, t: 'brick', art: [240, 208, 80, 16] },
+    { x: 70, y: 160, w: 28, h: 8, t: 'brick' },
+    { x: 222, y: 160, w: 28, h: 8, t: 'brick' },
+    { x: 144, y: 112, w: 32, h: 8, t: 'brick' },
+    { x: 58, y: 72, w: 20, h: 8, t: 'brick' },
+    { x: 242, y: 72, w: 20, h: 8, t: 'brick' },
+    { x: 10, y: 112, w: 26, h: 8, t: 'brick' },
+    { x: 284, y: 112, w: 26, h: 8, t: 'brick' },
+    ${[0, 8, 16, 24].map(i => `{ x: ${144 + i}, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 }`).join(',\n    ')},
+    ${[0, 8, 16, 24].map(i => `{ x: ${144 + i}, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 }`).join(',\n    ')},
+    { x: 92, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 100, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 212, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 220, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 96, y: 20, w: 8, h: 8, t: 'spike' },
+    { x: 220, y: 20, w: 8, h: 8, t: 'spike' }
+  ];`;
+const i0 = region.indexOf('const solids = [');
+const i1 = region.indexOf('\n  ];', i0) + 5;
+if (i0 < 0 || i1 < 5) { console.error('bloco solids nao encontrado'); process.exit(2); }
+region = region.slice(0, i0) + NEWSOL + region.slice(i1);
+const pitOld = 'const pits = [{ x: 48, y: 214, w: 24, h: 40 }, { x: 184, y: 214, w: 24, h: 40 }];';
+if (!region.includes(pitOld)) { console.error('pits nao encontrados'); process.exit(2); }
+region = region.replace(pitOld, 'const pits = [{ x: 80, y: 214, w: 24, h: 40 }, { x: 216, y: 214, w: 24, h: 40 }];');
 
 // canvas falso: guarda os pixels (para o fundo) e pode gravar cada fillRect (para o resto)
 let log = null;
@@ -35,7 +68,7 @@ const mod = new Function('document', 'W', 'H', `
   ${region}
   return { PAL, bg, drawLava, drawSlime, drawChain, rubbers, chains, pits,
            setClock(v) { clock = v; } };
-`)(mockDocument(), 256, 224);
+`)(mockDocument(), 320, 224);
 
 const idxOf = c => '0123456789abcdef'[mod.PAL.findIndex(p => p.toLowerCase() === c.toLowerCase())];
 function recorder() {
@@ -55,7 +88,7 @@ function recorder() {
 let out = 'BG\n';
 for (let y = 0; y < 224; y++) {
   let line = '';
-  for (let x = 0; x < 256; x++) { const c = mod.bg.px[y][x]; line += c ? idxOf(c) : '?'; }
+  for (let x = 0; x < 320; x++) { const c = mod.bg.px[y][x]; line += c ? idxOf(c) : '?'; }
   out += line + '\n';
 }
 
