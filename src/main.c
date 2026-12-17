@@ -33,22 +33,23 @@
 #include "audio.h"
 
 /* Modo de vídeo (variante de build):
- *   padrão          : 320x240 progressivo (240p), escala 1x1; a faixa de HUD (16 linhas) fica acima dos 224 do campo
+ *   padrão          : 320x240 progressivo (240p), escala 1x1
  *   VIDEO_640X240   : 640x240 progressivo, escala 2x1 (pixels quadrados em 4:3); alternativa se o 320 não for aceito pela TV
- *   VIDEO_480I      : 640x448 entrelaçado, escala 2x2; o HUD fica sobre o teto, dentro da margem de overscan */
+ *   VIDEO_480I      : 640x448 entrelaçado, escala 2x2
+ * Overscan: a área que TV e emulador realmente mostram em NTSC é ~224 linhas (o PCSX2 recorta ~8 linhas em cima e em
+ * baixo de um quadro de 240). Por isso o campo de 224 linhas é centrado e ocupa exatamente essa janela, e o HUD NÃO tem
+ * faixa própria: fica sobre a faixa do teto, entre a corrente e os espinhos. */
 #if defined(VIDEO_480I)
 #define SX 2
 #define SY 2
-#define HUD_STRIP 0
 #elif defined(VIDEO_640X240)
 #define SX 2
 #define SY 1
-#define HUD_STRIP 16
 #else
 #define SX 1
 #define SY 1
-#define HUD_STRIP 16
 #endif
+#define HUD_STRIP 0                           /* >0 reservaria linhas acima do campo (não cabem na janela visível de 224 linhas) */
 #define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
 #define SAFE_X 16                             /* margem de overscan (~5% de 640x448 em pixels de jogo): textos e HUD ficam dentro dela */
 #define SAFE_Y 11
