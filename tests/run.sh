@@ -76,7 +76,7 @@ for V in "" "-DVIDEO_640X240" "-DVIDEO_480I"; do
   $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
   $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o $SRCS -lm
   /tmp/ratmo_render "$D" 0
-  [ -z "$V" ] && /tmp/ratmo_render "$D" 1
+  if [ -z "$V" ]; then /tmp/ratmo_render "$D" 1; /tmp/ratmo_render "$D" 2; /tmp/ratmo_render "$D" 3; /tmp/ratmo_render "$D" 4; fi
 done
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_render_sfx tests/render_sfx.c src/audio.c src/audio_data.c -lm
 /tmp/ratmo_render_sfx "$SHOTS/sfx_preview.wav" > "$SHOTS/sfx_preview.txt"

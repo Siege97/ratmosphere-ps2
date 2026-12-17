@@ -12,7 +12,7 @@
 
 extern int game_main(void);
 static const char *outdir = ".";
-static int scenario = 0;          /* 0 = modo tempo (pad 0 e 1), 1 = modo vidas */
+static int scenario = 0;          /* 0 = modo tempo (2 pads), 1 = modo vidas, 2 = multitap na porta 1, 3 = multitap na porta 2, 4 = multitap sem módulo */
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { printf("FALHOU: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
 
@@ -24,8 +24,18 @@ static void shot(const char *name)
 }
 
 /* roteiro dos controles: cada botão é pressionado por 1 quadro (como um toque) */
-static u16 script(int f, int port)
+static u16 script(int f, int port, int slot)
 {
+    if (scenario >= 2) {                                         /* multitap: cada controle físico aperta Select em quadros diferentes */
+        if (f == 20 && port == 0 && slot == 2) return PAD_SELECT;
+        if (f == 24 && port == 0 && slot == 1) return PAD_SELECT;
+        if (f == 28 && port == 1 && slot == 0) return PAD_SELECT;
+        if (f == 32 && port == 0 && slot == 0) return PAD_SELECT;
+        if (f == 36 && port == 1 && slot == 1) return PAD_SELECT;
+        if (f == 40 && port == 1 && slot == 2) return PAD_SELECT;
+        return 0;
+    }
+    if (slot) return 0;
     if (scenario == 0) {
         if (port == 0) {
             if (f == 30) return PAD_SELECT;                      /* pad 1 entra */
@@ -56,6 +66,30 @@ static u16 script(int f, int port)
 
 static void on_frame(int f)
 {
+    if (scenario >= 2) {
+        if (f == 60) {
+            shot("title_multitap");
+            if (scenario == 2) {          /* tap na porta 1: prioridade (0,0) (1,0) (0,1) (0,2); Select em (0,2),(0,1),(1,0),(0,0) => jogadores 3,2,1,0 */
+                CHECK(g_mice[0].ctl == 3 && g_mice[1].ctl == 2 && g_mice[2].ctl == 1 && g_mice[3].ctl == 0,
+                      "multitap porta 1: jogadores (%d,%d,%d,%d), esperado (3,2,1,0)", g_mice[0].ctl, g_mice[1].ctl, g_mice[2].ctl, g_mice[3].ctl);
+                CHECK(game_nactive() == 4, "4 jogadores ativos (%d)", game_nactive());
+            } else if (scenario == 3) {   /* tap na porta 2: prioridade (0,0) (1,0) (1,1) (1,2); (1,3) fica sem vaga */
+                CHECK(g_mice[0].ctl == 1 && g_mice[1].ctl == 0 && g_mice[2].ctl == 2 && g_mice[3].ctl == 3 && game_nactive() == 4,
+                      "multitap porta 2: jogadores (%d,%d,%d,%d), esperado (1,0,2,3)", g_mice[0].ctl, g_mice[1].ctl, g_mice[2].ctl, g_mice[3].ctl);
+            } else {                      /* sem MTAPMAN: só as duas portas funcionam */
+                CHECK(g_mice[0].ctl == 1 && g_mice[1].ctl == 0 && game_nactive() == 2,
+                      "sem multitap: jogadores (%d,%d) ativos %d, esperado (1,0) e 2", g_mice[0].ctl, g_mice[1].ctl, game_nactive());
+            }
+        }
+        if (f == 62 && scenario == 2) {   /* se o controle da porta 2 cair, os outros continuam nos mesmos jogadores */
+            softgs_present[1][0] = 0;
+        }
+        if (f == 64) {
+            if (scenario == 2) CHECK(g_mice[2].ctl == 1 && g_mice[0].ctl == 3, "desconectar um controle não pode trocar os outros de jogador");
+            exit(0);
+        }
+        return;
+    }
     if (scenario == 0) {
         if (f == 20) shot("title");
         if (f == 70) { shot("title_joined"); CHECK(g_mice[0].ctl == 0 && g_mice[1].ctl == 1, "pads deveriam controlar as vagas 0 e 1"); }
@@ -98,6 +132,9 @@ int main(int argc, char **argv)
 {
     if (argc > 1) outdir = argv[1];
     if (argc > 2) scenario = atoi(argv[2]);
+    if (scenario == 2) softgs_tap[0] = 1;
+    if (scenario == 3) softgs_tap[1] = 1;
+    if (scenario == 4) { softgs_tap[0] = 1; softgs_mtap_loaded = 0; }
     softgs_pad = script;
     softgs_on_frame = on_frame;
     atexit(finish);

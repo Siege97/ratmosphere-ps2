@@ -1,11 +1,15 @@
 EE_BIN = ratmosphere.elf
 EE_OBJS = src/main.o src/game.o src/sprites.o src/scenery.o src/effects.o src/font.o src/font_atlas.o \
           src/audio.o src/audio_data.o audsrv_irx.o freesd_irx.o
-EE_LIBS = -lgskit -ldmakit -lpad -laudsrv -lpatches -lc -lkernel -lm
+EE_LIBS = -lgskit -ldmakit -lpad -lmtap -laudsrv -lpatches -lc -lkernel -lm
 EE_INCS += -I$(PS2DEV)/gsKit/include
 # variantes de vídeo: make VIDEO=VIDEO_480I  (entrelaçado 640x448)  ou  make VIDEO=VIDEO_640X240; sem VIDEO: 240p 320x240
 ifdef VIDEO
 EE_CFLAGS += -D$(VIDEO)
+endif
+
+ifdef NO_MTAP
+EE_CFLAGS += -DNO_MTAP
 endif
 
 ifdef NO_AUDIO

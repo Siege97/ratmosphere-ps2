@@ -31,6 +31,7 @@ struct padButtonStatus { u16 btns; };
 #define D_CTRL_RCYC_8 0
 #define DMA_CHANNEL_GIF 2
 #define PAD_STATE_STABLE 6
+#define PAD_STATE_DISCONN 0
 #define PAD_SELECT 0x0001
 #define PAD_START 0x0008
 #define PAD_UP 0x0010
@@ -61,7 +62,11 @@ void gsKit_prim_quad_texture(GSGLOBAL *, GSTEXTURE *, float, float, float, float
 
 /* ganchos do teste */
 extern int softgs_frame;                                    /* quadro atual (incrementa a cada sync_flip) */
-extern u16 (*softgs_pad)(int frame, int port);              /* botões apertados (máscara PAD_*) */
+extern u16 (*softgs_pad)(int frame, int port, int slot);    /* botões apertados (máscara PAD_*) */
+extern int softgs_tap[2];                                   /* multitap ligado em cada porta */
+extern int softgs_present[2][4];                            /* controle conectado em [porta][slot] (slots 1..3 só valem com multitap) */
+int mtapInit(void); int mtapPortOpen(int p); int mtapGetConnection(int p); int padPortClose(int p, int s);
+extern int softgs_mtap_loaded;                              /* MTAPMAN carrega? (1 por padrão) */
 extern void (*softgs_on_frame)(int frame);                  /* chamado ao terminar cada quadro */
 int softgs_dump_png(const char *path);                      /* salva o quadro atual */
 extern int softgs_vram_used;                                /* bytes de textura alocados */

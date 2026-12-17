@@ -7,7 +7,7 @@
  * Som: audio.c sintetiza os efeitos (blips, ruído e as 4 amostras do jogo web) e o audsrv toca. Se o áudio não
  * iniciar, o jogo segue em silêncio.
  *
- * Controles (controles nas portas 1 e 2):
+ * Controles: até 4 jogadores. Controles nas portas 1 e 2 e, com multitap, nos slots dele (veja scan_pads):
  *   D-pad = mover / direção do dash     X ou O = bater asas     Quadrado ou Triângulo = dash (com ↑ ou ↓ = dash vertical)
  *   Start = iniciar / pausar / continuar / reiniciar
  *   Select = (tela inicial) entrar ou sair do jogo; (pausa e fim de partida) voltar ao menu; (jogando) mostrar hitboxes
@@ -22,6 +22,9 @@
 #include <gsKit.h>
 #include <dmaKit.h>
 #include <libpad.h>
+#ifndef NO_MTAP
+#include <libmtap.h>
+#endif
 #include <audsrv.h>
 #include <sbv_patches.h>
 #include <math.h>
@@ -50,7 +53,7 @@
 #define SY 1
 #endif
 #define HUD_STRIP 0                           /* >0 reservaria linhas acima do campo (não cabem na janela visível de 224 linhas) */
-#define NPADS 2                               /* portas de controle 1 e 2 (multitap: próxima etapa) */
+#define NPADS GAME_MAX_PADS                   /* controles lógicos (jogadores): 4 */
 #define SAFE_X 16                             /* margem de overscan (~5% de 640x448 em pixels de jogo): textos e HUD ficam dentro dela */
 #define SAFE_Y 11
 #if HUD_STRIP
@@ -59,7 +62,7 @@
 #define HUD_DY 12                             /* sem espaço para a faixa: o HUD fica sobre o teto, dentro da margem segura */
 #endif
 
-static char padBuf[NPADS][256] __attribute__((aligned(64)));
+static char padBuf[2][4][256] __attribute__((aligned(64)));   /* [porta][slot do multitap] */
 
 /* ---------- som (audsrv; os módulos IOP vão embutidos no ELF) ---------- */
 extern unsigned char audsrv_irx[];
@@ -164,12 +167,65 @@ static void pump_audio(void)
     audsrv_play_audio((const char *)st, n * 4);
 }
 
+/* ---------- controles ----------
+ * Fisicamente: 2 portas, e cada uma pode ter um multitap com 4 slots. Logicamente: 4 jogadores (0..3).
+ * Cada controle físico que aparece (estado estável) ganha o menor jogador livre, na ordem de prioridade abaixo, e o
+ * vínculo é fixo dali em diante: se um controle desconectar, os outros NÃO trocam de jogador no meio da partida.
+ * Sem multitap isso dá exatamente o comportamento anterior (porta 1 = jogador 1, porta 2 = jogador 2). */
+static int mtap_ok;                           /* MTAPMAN carregou e mtapInit() deu certo */
+static int tap_on[2];                         /* multitap conectado em cada porta */
+static int slots_open[2];                     /* quantos slots da porta estão abertos (1 sem multitap, 4 com) */
+static int lp_port[NPADS], lp_slot[NPADS];    /* jogador -> controle físico (-1 = livre) */
+static int phys_owner[2][4];                  /* controle físico -> jogador (-1 = ninguém) */
+static const int PRIO[8][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 1 }, { 1, 2 }, { 1, 3 } };   /* { porta, slot } */
+
 static void init_pad(void)
 {
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
+#ifndef NO_MTAP
+    const int mt = SifLoadModule("rom0:MTAPMAN", 0, NULL);        /* falhar aqui só desliga o multitap */
+#else
+    const int mt = -1;
+#endif
     SifLoadModule("rom0:PADMAN", 0, NULL);
     padInit(0);
-    for (int p = 0; p < NPADS; p++) padPortOpen(p, 0, padBuf[p]);
+#ifndef NO_MTAP
+    if (mt >= 0 && mtapInit() == 1) { mtap_ok = 1; mtapPortOpen(0); mtapPortOpen(1); }
+#else
+    (void)mt;
+#endif
+    for (int p = 0; p < 2; p++) { padPortOpen(p, 0, padBuf[p][0]); slots_open[p] = 1; }
+    memset(phys_owner, -1, sizeof phys_owner);
+    memset(lp_port, -1, sizeof lp_port);
+    memset(lp_slot, -1, sizeof lp_slot);
+}
+
+/* chamada a cada quadro: detecta multitaps e vincula controles novos a jogadores */
+static void scan_pads(void)
+{
+#ifndef NO_MTAP
+    if (mtap_ok)
+        for (int p = 0; p < 2; p++) {
+            const int on = mtapGetConnection(p) == 1;
+            if (on && !tap_on[p] && g_phase == PH_TITLE) {          /* multitap apareceu: reabre a porta com os 4 slots */
+                padPortClose(p, 0);
+                for (int s = 0; s < 4; s++) padPortOpen(p, s, padBuf[p][s]);
+                slots_open[p] = 4; tap_on[p] = 1;
+            }
+        }
+#endif
+    for (int k = 0; k < 8; k++) {
+        const int port = PRIO[k][0], slot = PRIO[k][1];
+        if (slot >= slots_open[port] || phys_owner[port][slot] >= 0) continue;
+        if (padGetState(port, slot) != PAD_STATE_STABLE) continue;
+        int pl = -1;
+        for (int i = 0; i < NPADS && pl < 0; i++) if (lp_port[i] < 0) pl = i;
+        if (pl < 0 && g_phase == PH_TITLE)                          /* sem vaga: só na tela inicial toma a de um controle que sumiu */
+            for (int i = 0; i < NPADS && pl < 0; i++)
+                if (padGetState(lp_port[i], lp_slot[i]) != PAD_STATE_STABLE) { phys_owner[lp_port[i]][lp_slot[i]] = -1; pl = i; }
+        if (pl < 0) continue;
+        lp_port[pl] = port; lp_slot[pl] = slot; phys_owner[port][slot] = pl;
+    }
 }
 
 typedef struct { GSGLOBAL *gs; int ox, oy; } View;
@@ -546,10 +602,11 @@ static void draw_overlay(const View *v)
 }
 
 /* ---------- controle ---------- */
-static u16 pad_buttons(int port)
+static u16 pad_buttons(int pl)
 {
+    if (lp_port[pl] < 0) return 0;                                 /* jogador sem controle */
     struct padButtonStatus st;
-    if (padGetState(port, 0) == PAD_STATE_STABLE && padRead(port, 0, &st)) return 0xFFFF ^ st.btns;
+    if (padGetState(lp_port[pl], lp_slot[pl]) == PAD_STATE_STABLE && padRead(lp_port[pl], lp_slot[pl], &st)) return 0xFFFF ^ st.btns;
     return 0;                                                      /* desconectado: sem botões */
 }
 
@@ -617,6 +674,7 @@ int main(void)
     for (;;) {
         Input pads[GAME_MAX_PADS];
         memset(pads, 0, sizeof pads);
+        scan_pads();
         for (int p = 0; p < NPADS; p++) {
             const u16 btn = pad_buttons(p);
             const u16 edge = btn & ~prev[p];

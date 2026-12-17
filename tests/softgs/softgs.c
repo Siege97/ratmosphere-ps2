@@ -10,7 +10,10 @@
 static u8 fb[FBH][FBW][3];
 static GSGLOBAL g_gs = { FBW, FBH, GS_MODE_NTSC, 0, 1, GS_INTERLACED, GS_FIELD };   /* o main.c pode trocar Width/Height (240p) */
 int softgs_frame;
-u16 (*softgs_pad)(int, int);
+u16 (*softgs_pad)(int, int, int);
+int softgs_tap[2];
+int softgs_present[2][4] = { { 1, 1, 1, 1 }, { 1, 1, 1, 1 } };
+int softgs_mtap_loaded = 1;
 void (*softgs_on_frame)(int);
 int softgs_vram_used;
 int softgs_audio_underruns;
@@ -70,16 +73,19 @@ int CreateThread(ee_thread_t *t) { thread_fn = (void (*)(void *))t->func; return
 int StartThread(int id, void *arg) { (void)id; thread_fn(arg); return 0; }   /* no PC a thread roda na hora */
 void ExitDeleteThread(void) {}
 int sbv_patch_enable_lmb(void) { return 0; }
-int SifLoadModule(const char *a, int b, void *c) { (void)a; (void)b; (void)c; return 0; }
+int SifLoadModule(const char *a, int b, void *c) { (void)b; (void)c; return (strstr(a, "MTAPMAN") && !softgs_mtap_loaded) ? -1 : 0; }
+int mtapInit(void) { return 1; }
+int mtapPortOpen(int p) { (void)p; return 1; }
+int mtapGetConnection(int p) { return softgs_tap[p]; }
+int padPortClose(int p, int s) { (void)p; (void)s; return 1; }
 void SifInitRpc(int a) { (void)a; }
 void FlushCache(int a) { (void)a; }
 int padInit(int a) { (void)a; return 0; }
 int padPortOpen(int a, int b, void *c) { (void)a; (void)b; (void)c; return 1; }
-int padGetState(int p, int s) { (void)p; (void)s; return PAD_STATE_STABLE; }
+int padGetState(int p, int s) { return (s == 0 || softgs_tap[p]) && softgs_present[p][s] ? PAD_STATE_STABLE : PAD_STATE_DISCONN; }
 int padRead(int port, int slot, struct padButtonStatus *st)
 {
-    (void)slot;
-    const u16 pressed = softgs_pad ? softgs_pad(softgs_frame, port) : 0;
+    const u16 pressed = softgs_pad ? softgs_pad(softgs_frame, port, slot) : 0;
     st->btns = (u16)(0xFFFF ^ pressed);                    /* o hardware devolve ativo em zero */
     return 1;
 }

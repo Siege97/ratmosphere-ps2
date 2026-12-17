@@ -48,5 +48,5 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 3. [x] Física e colisões (portadas de `web/`, com testes)
 4. [x] Até 4 ratinhos, bots com a IA original, combate, pontuação, modos tempo/vidas, menu/pausa/fim, HUD e texto
 5. [x] Áudio: sintetizador em C (blips, ruído e as 4 amostras do jogo web) + audsrv; efeitos nos mesmos pontos do jogo web
-6. [ ] Multitap (hoje: portas 1 e 2)
+6. [x] Multitap (até 4 jogadores: portas 1 e 2 e os slots do multitap; `ratmosphere-sem-multitap.elf` é o fallback) (hoje: portas 1 e 2)
 7. [x] 240p (320x240 progressivo, escala 1x): campo de 224 linhas centrado na janela visivel (~224 linhas em NTSC), HUD sobre o teto. Variantes: `ratmosphere-640x240.elf` e `ratmosphere-480i.elf`
