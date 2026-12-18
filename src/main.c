@@ -635,9 +635,23 @@ static void draw_diag(const View *v)
     static const int pal[5] = { 8, 10, 11, 12, 14 };               /* vermelho, amarelo, verde, azul, rosa */
     for (int i = 0; i < 5; i++) {                                  /* A: cor chapada entre duas linhas brancas */
         const int x = 36 + i * 52;
-        rect(v, (float)x, 44, 24, 52, sprites_pal_rgb(pal[i]));
-        vline(v, x - 1, 40, 100);
-        vline(v, x + 24, 40, 100);
+        rect(v, (float)x, 44, 24, 16, sprites_pal_rgb(pal[i]));
+        vline(v, x - 1, 40, 64);
+        vline(v, x + 24, 40, 64);
+    }
+    {   /* A2: o mesmo balão 4x por textura com a coordenada U deslocada (em centésimos de texel), mais o de retângulos como referência */
+        static const float off[5] = { -0.50f, -0.25f, 0.0f, 0.25f, 0.50f };
+        static const char *lab[5] = { "-50", "-25", "0", "+25", "+50" };
+        const int y = 68;
+        for (int i = 0; i < 5; i++) {
+            const int x = 20 + i * 40;
+            tsprite(v, &tex_balloon, (float)x, (float)y, 28, 32, off[i], 0, 7 + off[i], 8);
+            vline(v, x - 1, y - 4, y + 36); vline(v, x + 28, y - 4, y + 36);
+            draw_text(v, lab[i], x, y + 36, 8, 13);
+        }
+        flat_balloon(v, 240, y, 4);
+        vline(v, 239, y - 4, y + 36); vline(v, 268, y - 4, y + 36);
+        draw_text(v, "RET", 240, y + 36, 8, 13);
     }
     {   /* B: balão 1x e 4x, por textura e por retângulos */
         const int y = 112;
