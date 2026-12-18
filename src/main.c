@@ -273,6 +273,10 @@ static void outline(const View *v, float x, float y, float w, float h, u32 rgb)
     rect(v, x + w - 1, y, 1, h, rgb);
 }
 
+/* No PS2 real, um sprite texturizado com UV inteiro lê o texel errado (1 texel deslocado para cima e para a esquerda, medido no teste de UV);
+   o PCSX2 não mostra isso. Somar meio pixel de tela em UV faz a leitura cair no centro do texel nos dois. 0 desliga (teste de UV). */
+static float uv_bias = 0.5f;
+
 /* sprite texturizado recortado à tela do jogo; (u0,v0)-(u1,v1) em texels, podem estar invertidos (espelho) */
 static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w, float h,
                     float u0, float v0, float u1, float v1)
@@ -283,9 +287,10 @@ static void tsprite(const View *v, const GSTEXTURE *t, float x, float y, float w
     const float a0 = (cx0 - x) / w, a1 = (cx1 - x) / w, b0 = (cy0 - y) / h, b1 = (cy1 - y) / h;
     int tr = 0x80, tg = 0x80, tb = 0x80;                     /* GS: cor = textura * vértice / 0x80, então 0x80 = sem alteração */
     if (cur_tint >= 0) { tr = ((cur_tint >> 16) & 0xFF) / 2; tg = ((cur_tint >> 8) & 0xFF) / 2; tb = (cur_tint & 0xFF) / 2; }
+    const float hu = uv_bias * (u1 - u0) / (w * SX), hv = uv_bias * (v1 - v0) / (h * SY);   /* meio pixel de tela, em texels */
     gsKit_prim_sprite_texture(v->gs, (GSTEXTURE *)t,
-        v->ox + cx0 * SX, v->oy + cy0 * SY, u0 + (u1 - u0) * a0, v0 + (v1 - v0) * b0,
-        v->ox + cx1 * SX, v->oy + cy1 * SY, u0 + (u1 - u0) * a1, v0 + (v1 - v0) * b1,
+        v->ox + cx0 * SX, v->oy + cy0 * SY, u0 + (u1 - u0) * a0 + hu, v0 + (v1 - v0) * b0 + hv,
+        v->ox + cx1 * SX, v->oy + cy1 * SY, u0 + (u1 - u0) * a1 + hu, v0 + (v1 - v0) * b1 + hv,
         1, GS_SETREG_RGBAQ(tr, tg, tb, cur_alpha, 0x00));
 }
 
@@ -452,11 +457,12 @@ static void draw_debris(const View *v)
         sprites_debris_cell(d->kind, d->look, &cx, &cy, &w, &h);
         const float X[4] = { v->ox + c[0] * SX, v->ox + c[2] * SX, v->ox + c[6] * SX, v->ox + c[4] * SX };   /* TL TR BL BR */
         const float Y[4] = { v->oy + c[1] * SY, v->oy + c[3] * SY, v->oy + c[7] * SY, v->oy + c[5] * SY };
+        const float hb = uv_bias;                                  /* mesma correção do tsprite (detritos são 1:1) */
         gsKit_prim_quad_texture(v->gs, &tex_balloon,
-            X[0], Y[0], (float)cx, (float)cy,
-            X[1], Y[1], (float)(cx + w), (float)cy,
-            X[2], Y[2], (float)cx, (float)(cy + h),
-            X[3], Y[3], (float)(cx + w), (float)(cy + h),
+            X[0], Y[0], (float)cx + hb, (float)cy + hb,
+            X[1], Y[1], (float)(cx + w) + hb, (float)cy + hb,
+            X[2], Y[2], (float)cx + hb, (float)(cy + h) + hb,
+            X[3], Y[3], (float)(cx + w) + hb, (float)(cy + h) + hb,
             1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, a, 0x00));
     }
 }
@@ -681,6 +687,7 @@ static void draw_uv(const View *v)
 {
     static const char *lab[9] = { "REF", "0", "+.5", "-.5", "+1", "-1", "21", "X.5", "LIN" };
     static const char *title[3] = { "SPRITE 128X64", "SPRITE 64X32", "QUAD 128X64" };
+    uv_bias = 0;                                                    /* este teste mostra o comportamento cru, sem a correção */
     draw_text(v, "TESTE DE UV", SAFE_X, 12, 8, 7);
     GSTEXTURE lin128 = tex_test, lin64 = tex_ring;
     lin128.Filter = GS_FILTER_LINEAR; lin64.Filter = GS_FILTER_LINEAR;

@@ -159,7 +159,9 @@ void gsKit_prim_sprite_texture(GSGLOBAL *g, GSTEXTURE *t, float x0, float y0, fl
     const int ya = (int)floorf(y0 + 0.5f), yb = (int)floorf(y1 + 0.5f), xa = (int)floorf(x0 + 0.5f), xb = (int)floorf(x1 + 0.5f);
     for (int y = ya; y < yb; y++)
         for (int x = xa; x < xb; x++) {
-            const float fu = (x + 0.5f - x0) / (x1 - x0), fv = (y + 0.5f - y0) / (y1 - y0);
+            /* modelo do GS real: sem a correção de meio pixel em UV a leitura cai 1 texel antes (ver teste de UV);
+               o recuo de 0,75 pixel reproduz as fotos do PS2 para deslocamentos 0 e +0,5 */
+            const float fu = (x - 0.25f - x0) / (x1 - x0), fv = (y - 0.25f - y0) / (y1 - y0);
             put_tex(t, x, y, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, c);
         }
 }
