@@ -34,6 +34,7 @@
 #include "effects.h"
 #include "font.h"
 #include "audio.h"
+#include "hudfont.h"
 
 /* Modo de vídeo (variante de build):
  *   padrão          : 320x240 progressivo (240p), escala 1x1
@@ -482,47 +483,59 @@ static void draw_countdown(const View *v)
     cur_alpha = 0x80;
 }
 
-/* ---------- HUD (faixa sobre o teto, entre a corrente e os espinhos) ---------- */
-static void draw_heart(const View *v, int x, int y)
+/* ---------- HUD minimalista: relógio (modo tempo) e, embaixo, os números de cada ratinho na cor dele ---------- */
+/* número na fonte Micro 5 (dígitos 3x5, 1 pixel entre eles), um retângulo por pixel; devolve a largura desenhada */
+static int draw_micro(const View *v, const char *s, int x, int y, u32 rgb)
 {
-    static const char *H[6] = { ".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..." };
-    for (int r = 0; r < 6; r++)
-        for (int c = 0; c < 7; c++)
-            if (H[r][c] == 'X') rect(v, (float)(x + c), (float)(y + r), 1, 1, sprites_pal_rgb((r == 1 && c == 1) ? 14 : 8));
+    int cx = x;
+    for (int i = 0; s[i]; i++) {
+        if (s[i] < '0' || s[i] > '9') continue;
+        const int d = s[i] - '0';
+        for (int r = 0; r < HUDFONT_H_PX; r++)
+            for (int c = 0; c < HUDFONT_W[d]; c++)
+                if (HUDFONT_ROWS[d][r] & (4 >> c)) rect(v, (float)(cx + c), (float)(y + r), 1, 1, rgb);
+        cx += HUDFONT_W[d] + 1;
+    }
+    return cx - 1 - x;
+}
+
+/* coraçãozinho vermelho de 5x5, da altura dos dígitos */
+static void draw_heart5(const View *v, int x, int y)
+{
+    static const char *H[5] = { "XX.XX", "XXXXX", "XXXXX", ".XXX.", "..X.." };
+    for (int r = 0; r < 5; r++)
+        for (int c = 0; c < 5; c++)
+            if (H[r][c] == 'X') rect(v, (float)(x + c), (float)(y + r), 1, 1, sprites_pal_rgb(8));
 }
 
 static void draw_hud(const View *v)
 {
-#if !HUD_STRIP
-    cur_alpha = 96;
-    rect(v, 0, HUD_DY, SCR_W, 13, sprites_pal_rgb(0));            /* sem faixa: tarja translúcida sobre o teto */
-    cur_alpha = 0x80;
-#endif
     clip_top = (float)HUD_DY;                                       /* o texto pode cair na faixa acima do campo */
-    if (g_opts.mode == MODE_TIME) {
+    int y = 4 + HUD_DY;
+    if (g_opts.mode == MODE_TIME) {                                 /* o relógio fica como sempre foi, agora sem a tarja */
         const int t = g_matchT > 0 ? (int)ceilf(g_matchT) : 0;
         char ts[24];
         snprintf(ts, sizeof ts, "%d:%02d", t / 60, t % 60);
         const int low = t <= 10 && g_phase == PH_PLAY && ((int)floorf(g_clock * 3)) % 2 == 0;
-        draw_text(v, ts, SAFE_X + 2, 4 + HUD_DY, 8, low ? 8 : 7);
-    } else draw_text(v, "VIDAS", SAFE_X, 4 + HUD_DY, 8, 13);
+        draw_text(v, ts, SAFE_X + 2, y, 8, low ? 8 : 7);
+        y += 10;                                                    /* os pontos ficam embaixo do relógio */
+    }
+    int x = SAFE_X + 2;
     for (int i = 0; i < game_nactive(); i++) {
         const Mouse *m = &g_mice[i];
-        const int x0 = SAFE_X + 54 + i * 56;
         char s[8];
         cur_alpha = m->state == S_OUT ? 38 : 0x80;
-        mini_mouse(v, m->look, (float)x0, (float)(5 + HUD_DY));
+        const u32 rgb = sprites_pal_rgb(sprites_body_color(m->look));
         if (g_opts.mode == MODE_TIME) {
             snprintf(s, sizeof s, "%d", m->score);
-            draw_text(v, s, (float)(x0 + 14), 4 + HUD_DY, 8, 10);
         } else {
-            draw_heart(v, x0 + 14, 5 + HUD_DY);
+            draw_heart5(v, x, y);
+            x += 6;
             snprintf(s, sizeof s, "%d", m->lives);
-            draw_text(v, s, (float)(x0 + 24), 4 + HUD_DY, 8, 7);
         }
-        cur_alpha = 0x80;
-        if (m->ctl >= 0) rect(v, (float)x0, 12 + HUD_DY, 10, 1, sprites_pal_rgb(10));   /* sublinhado: humano */
+        x += draw_micro(v, s, x, y, rgb) + 6;
     }
+    cur_alpha = 0x80;
     clip_top = 0;
 }
 

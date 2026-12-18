@@ -68,7 +68,7 @@ fi
 # main.c de verdade (renomeado para game_main) sobre um GS por software: compila o desenho/controle e salva capturas de tela
 SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
 mkdir -p "$SHOTS"
-SRCS="src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/audio.c src/audio_data.c"
+SRCS="src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/hudfont.c src/audio.c src/audio_data.c"
 # padrão: 240p (320x240) com faixa de HUD; as outras variantes de vídeo ficam em subpastas
 for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DNO_TV_ADJUST"; do
   case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; "-DNO_TV_ADJUST") D="$SHOTS/sem_ajuste_tv";; *) D="$SHOTS/480i";; esac

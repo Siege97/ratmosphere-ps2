@@ -10,6 +10,7 @@ Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2
 - `src/main.c` — vídeo (gsKit), HUD, menus e controle (libpad)
 - `src/audio.c`, `src/audio_data.c` — sintetizador de efeitos sonoros (amostras geradas por `tests/gen_audio.js`); o `main.c` envia o áudio ao audsrv
 - `src/font.c`, `src/font_atlas.c` — fonte 8x8 do jogo web (gerada por `tests/gen_font.js`)
+- `src/hudfont.c` — dígitos 3x5 da fonte [Micro 5](https://fonts.google.com/specimen/Micro+5) (Google Fonts, licença OFL em `assets/Micro5-OFL.txt`) para a pontuação e as vidas no HUD; gerada por `tests/gen_micro5.py`
 - `tests/softgs/` + `tests/render_screens.c` — roda o `main.c` de verdade sobre um GS por software e salva capturas (artefato `ratmosphere-screens` no CI)
 - `tests/` — testes da lógica, rodam no PC: `./tests/run.sh`
 - `assets/` — sprites e sons convertidos
