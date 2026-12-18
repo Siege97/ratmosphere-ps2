@@ -634,13 +634,16 @@ int main(void)
 #endif
     gsKit_init_screen(gs);
 #ifdef TV_VCK
+#ifndef TV_SHIFT
+#define TV_SHIFT 2                                             /* ajuste fino de posição: pixels de jogo para a esquerda (negativo = direita) */
+#endif
     /* Variante para TVs de tubo que cortam as laterais: o gsKit monta a imagem com 2880 unidades de vídeo (VCK) de largura
      * (9 VCK por pixel em 320), mais larga que o 4:3 quadrado (2560 VCK = 8 por pixel) e com sobra que a TV corta.
      * Aqui o pixel passa a ter TV_VCK unidades e a janela de vídeo encolhe, centrada: a imagem inteira cabe na tela. */
     {
         const int old_w = (int)gs->DW, new_w = TV_VCK * (int)gs->Width;
         gs->MagH = TV_VCK - 1;
-        gs->StartX += (old_w - new_w) / 2;
+        gs->StartX += (old_w - new_w) / 2 - TV_SHIFT * TV_VCK;     /* centrada, menos TV_SHIFT pixels de jogo para a esquerda */
         gs->DW = new_w;
         gsKit_set_display_offset(gs, 0, 0);                        /* reescreve os registradores DISPLAY com os valores novos */
     }
