@@ -11,7 +11,7 @@
 #include "../src/game.h"
 
 extern int game_main(void);
-extern int softgs_display_w;
+extern int softgs_display_w, softgs_start_x;
 static const char *outdir = ".";
 static int scenario = 0;          /* 0 = modo tempo (2 pads), 1 = modo vidas, 2 = multitap na porta 1, 3 = multitap na porta 2, 4 = multitap sem módulo */
 static int fails = 0;
@@ -114,8 +114,9 @@ static void on_frame(int f)
 
 static void finish(void)
 {
-#ifdef TV_VCK
-    CHECK(softgs_display_w == TV_VCK * 320, "janela de video: %d VCK, esperado %d", softgs_display_w, TV_VCK * 320);
+#ifndef NO_TV_ADJUST                                               /* ajuste de TV: 2560 VCK a partir de 636, igual em 240p, 640x240 e 480i */
+    CHECK(softgs_display_w == 2560, "janela de video: %d VCK, esperado 2560", softgs_display_w);
+    CHECK(softgs_start_x == 636, "inicio da janela de video: %d VCK, esperado 636 (492 + 160 de centragem - 2 pixels de jogo)", softgs_start_x);
 #endif
     char wav[512];
     int pk = 0;

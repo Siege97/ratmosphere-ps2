@@ -92,9 +92,17 @@ int padRead(int port, int slot, struct padButtonStatus *st)
 GSGLOBAL *gsKit_init_global(void) { return &g_gs; }
 void dmaKit_init(int a, int b, int c, int d, int e, int f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; }
 void dmaKit_chan_init(int a) { (void)a; }
-void gsKit_init_screen(GSGLOBAL *g) { (void)g; }
+/* contas de gsKit_init_screen (NTSC), conferidas no gsInit.c do gsKit: janela padrão 2880 VCK, início 492 */
+void gsKit_init_screen(GSGLOBAL *g)
+{
+    g->StartX = 492; g->DW = 2880;
+    g->MagH = g->DW / g->Width - 1;
+    g->StartX += (g->DW - (g->MagH + 1) * g->Width) / 2;
+    g->DW = (g->MagH + 1) * g->Width;
+}
 int softgs_display_w;                                         /* largura (VCK) da janela de vídeo configurada */
-void gsKit_set_display_offset(GSGLOBAL *g, int x, int y) { (void)x; (void)y; softgs_display_w = g->DW; }
+int softgs_start_x;                                           /* início horizontal (VCK) da janela de vídeo */
+void gsKit_set_display_offset(GSGLOBAL *g, int x, int y) { (void)x; (void)y; softgs_display_w = g->DW; softgs_start_x = g->StartX; }
 void gsKit_mode_switch(GSGLOBAL *g, int m) { (void)g; (void)m; }
 void gsKit_queue_exec(GSGLOBAL *g) { (void)g; }
 void gsKit_set_primalpha(GSGLOBAL *g, unsigned long a, int b) { (void)g; (void)a; (void)b; }

@@ -39,7 +39,8 @@
  *   padrão          : 320x240 progressivo (240p), escala 1x1
  *   VIDEO_640X240   : 640x240 progressivo, escala 2x1 (pixels quadrados em 4:3); alternativa se o 320 não for aceito pela TV
  *   VIDEO_480I      : 640x448 entrelaçado, escala 2x2
- *   TV_VCK=8        : (combina com qualquer um) janela de vídeo de 2560 VCK, para TVs que cortam as laterais
+ *   Em todos os modos vale o AJUSTE DE TV (ver README, "Ajuste de vídeo para TV de tubo"): janela de vídeo de 2560 VCK
+ *   (4:3 quadrado) deslocada TV_SHIFT pixels de jogo para a esquerda. Desligar: make NO_TV_ADJUST=1.
  * Overscan: a área que TV e emulador realmente mostram em NTSC é ~224 linhas (o PCSX2 recorta ~8 linhas em cima e em
  * baixo de um quadro de 240). Por isso o campo de 224 linhas é centrado e ocupa exatamente essa janela, e o HUD NÃO tem
  * faixa própria: fica sobre a faixa do teto, entre a corrente e os espinhos. */
@@ -75,34 +76,15 @@ extern unsigned int size_freesd_irx;
 #endif
 #define AUDIO_FRAME_BYTES 1600                /* margem de ~2 quadros de áudio (estéreo de 16 bits) */
 static int audio_ok;                           /* liga quando todos os passos do som terminarem */
-static int audio_step;                /* passo atual da inicialização (mostrado na tela inicial, para diagnóstico) */
-static int audio_dbg_id, audio_dbg_ret;
+static int audio_step;                /* passo atual da inicialização do som (AS_*); falha = valor negativo, o jogo segue sem som */
 static int audio_cap;                          /* bytes do buffer do audsrv */
 
 enum { AS_WAIT, AS_PATCH, AS_FREESD, AS_AUDSRV, AS_INIT, AS_FORMAT, AS_OK, AS_OFF,
        AS_ERR_FREESD = -1, AS_ERR_AUDSRV = -2, AS_ERR_INIT = -3, AS_ERR_FORMAT = -4, AS_ERR_BUFFER = -5 };
 
-static const char *audio_status(void)
-{
-    static char buf[48];
-    switch (audio_step) {
-    case AS_WAIT: return "SOM: AGUARDANDO";
-    case AS_PATCH: return "SOM: PASSO 1 PATCH";
-    case AS_FREESD: return "SOM: PASSO 2 FREESD";
-    case AS_AUDSRV: return "SOM: PASSO 3 AUDSRV";
-    case AS_INIT: return "SOM: PASSO 4 INIT";
-    case AS_FORMAT: return "SOM: PASSO 5 FORMATO";
-    case AS_OK: return "SOM: LIGADO";
-    case AS_OFF: return "SOM: DESLIGADO (BUILD)";
-    default: break;
-    }
-    snprintf(buf, sizeof buf, "SOM: FALHOU %d ID %d R %d", audio_step, audio_dbg_id, audio_dbg_ret);
-    return buf;
-}
-
-/* O som sobe uma etapa por quadro, no laço principal. O texto do passo aparece na tela ANTES de a chamada correr: se uma
-   chamada travar (carregar modulo de buffer em BIOS antiga, ou a audsrv_init() da biblioteca, que gira para sempre quando
-   o modulo nao esta no IOP), o ultimo texto na tela diz exatamente qual foi. */
+/* O som sobe uma etapa por quadro, no laço principal, depois do primeiro quadro na tela: assim, se uma chamada travar
+   (carregar módulo de buffer em BIOS antiga, ou a audsrv_init() da biblioteca, que gira para sempre quando o módulo não
+   está no IOP), o jogo já abriu. Qualquer falha deixa o jogo sem som, sem aviso na tela. */
 static void audio_advance(void)
 {
 #ifdef NO_AUDIO
@@ -119,12 +101,10 @@ static void audio_advance(void)
         break;
     case AS_FREESD:
         id = SifExecModuleBuffer(freesd_irx, size_freesd_irx, 0, NULL, &ret);   /* libsd livre: nao depende da BIOS */
-        audio_dbg_id = id; audio_dbg_ret = ret;
         audio_step = (id < 0 || ret != 0) ? AS_ERR_FREESD : AS_AUDSRV;
         break;
     case AS_AUDSRV:
         id = SifExecModuleBuffer(audsrv_irx, size_audsrv_irx, 0, NULL, &ret);
-        audio_dbg_id = id; audio_dbg_ret = ret;
         audio_step = (id < 0 || ret != 0) ? AS_ERR_AUDSRV : AS_INIT;
         break;
     case AS_INIT:
@@ -136,7 +116,7 @@ static void audio_advance(void)
         if (audsrv_set_format(&fmt) != AUDSRV_ERR_NOERROR) { audio_step = AS_ERR_FORMAT; break; }
         audsrv_set_volume(MAX_VOLUME);
         audio_cap = audsrv_available();
-        if (audio_cap < 4096) { audio_dbg_id = audio_cap; audio_step = AS_ERR_BUFFER; break; }
+        if (audio_cap < 4096) { audio_step = AS_ERR_BUFFER; break; }
         audio_init();
         audio_ok = 1;
         audio_step = AS_OK;
@@ -586,7 +566,6 @@ static void draw_overlay(const View *v)
         }
         if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 178, 8, 7);
         draw_text_c(v, "SELECT ENTRA OU SAI", 192, 8, 13);
-        draw_text(v, audio_status(), SAFE_X, SCR_H - SAFE_Y - 8, 8, 13);
     } else if (g_phase == PH_PAUSED) {
         draw_text_c(v, "PAUSADO", 84, 16, 10);
         draw_text_c(v, "START CONTINUA", 116, 8, 7);
@@ -801,17 +780,20 @@ int main(void)
     gs->Height = 240;
 #endif
     gsKit_init_screen(gs);
-#ifdef TV_VCK
+#ifndef NO_TV_ADJUST
 #ifndef TV_SHIFT
-#define TV_SHIFT 2                                             /* ajuste fino de posição: pixels de jogo para a esquerda (negativo = direita) */
+#define TV_SHIFT 2                                             /* posição: pixels de jogo para a esquerda (negativo = direita) */
 #endif
-    /* Variante para TVs de tubo que cortam as laterais: o gsKit monta a imagem com 2880 unidades de vídeo (VCK) de largura
-     * (9 VCK por pixel em 320), mais larga que o 4:3 quadrado (2560 VCK = 8 por pixel) e com sobra que a TV corta.
-     * Aqui o pixel passa a ter TV_VCK unidades e a janela de vídeo encolhe, centrada: a imagem inteira cabe na tela. */
+    /* AJUSTE DE TV DE TUBO (padrão em todos os modos; medido na TV do autor, sem efeito no PCSX2). O gsKit monta o
+     * 240p com 2880 unidades de vídeo (VCK) de largura (9 VCK por pixel em 320), mais larga que o 4:3 quadrado
+     * (2560 VCK = 8 por pixel), e a TV corta as laterais. Aqui a janela passa a ter 2560 VCK, centrada e deslocada
+     * TV_SHIFT pixels de jogo (8 VCK cada) para a esquerda. No 480i o gsKit já usa 2560 VCK (4 por pixel de tela):
+     * só o deslocamento muda, e o resultado é a mesma posição do 240p. */
     {
-        const int old_w = (int)gs->DW, new_w = TV_VCK * (int)gs->Width;
-        gs->MagH = TV_VCK - 1;
-        gs->StartX += (old_w - new_w) / 2 - TV_SHIFT * TV_VCK;     /* centrada, menos TV_SHIFT pixels de jogo para a esquerda */
+        const int vck = 8 / SX;                                    /* VCK por pixel de tela: 8 em 320, 4 em 640 */
+        const int old_w = (int)gs->DW, new_w = vck * (int)gs->Width;
+        gs->MagH = vck - 1;
+        gs->StartX += (old_w - new_w) / 2 - TV_SHIFT * 8;
         gs->DW = new_w;
         gsKit_set_display_offset(gs, 0, 0);                        /* reescreve os registradores DISPLAY com os valores novos */
     }

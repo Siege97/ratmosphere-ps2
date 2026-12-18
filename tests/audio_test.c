@@ -28,7 +28,7 @@ static void test_blip_shape(void)
 {
     render(SFX_FLAP, 0, 0.2f);                                        /* blip(260,430,0.07,'square',0.04) */
     const int p = peak(0, SEC(0.01f));
-    CHECK(p > 1250 && p < 1330, "flap: pico %d (esperado ~1311 = 0.04 de fundo de escala)", p);
+    CHECK(p > 1250 * AUDIO_MASTER && p < 1330 * AUDIO_MASTER, "flap: pico %d (esperado ~%d = 0.04 de fundo de escala x ganho global)", p, (int)(1311 * AUDIO_MASTER));
     const int c = crossings(0, SEC(0.02f));
     CHECK(c >= 8 && c <= 14, "flap: %d cruzamentos em 20 ms (esperado ~11, 260 a 290 Hz)", c);
     CHECK(peak(SEC(0.075f), SEC(0.2f)) == 0, "flap: deveria calar depois de 70 ms");
@@ -41,7 +41,7 @@ static void test_envelopes_exponential(void)
     render(SFX_FLAP, 0, 0.2f);
     /* ganho exponencial: vol * (0.001/vol)^(t/d); em t = d/2 vale vol * sqrt(0.001/0.04) = 0.158 * vol */
     const int mid = peak(SEC(0.033f), SEC(0.037f));
-    CHECK(mid > 1311 * 0.13f && mid < 1311 * 0.2f, "flap: meio da rampa %d (esperado ~207)", mid);
+    CHECK(mid > 1311 * AUDIO_MASTER * 0.13f && mid < 1311 * AUDIO_MASTER * 0.2f, "flap: meio da rampa %d (esperado ~%d)", mid, (int)(207 * AUDIO_MASTER));
 }
 
 static void test_sequence_and_delays(void)
@@ -73,7 +73,7 @@ static void test_samples(void)
     render(SFX_ALARM, 0, 2.2f);                                       /* playAlarm(0.3): amostra de 1,8 s a 22 kHz */
     int worst = 0;
     for (int i = 0; i < SEC(1.7f); i += 7) {
-        const float ref = samp(SMP_ALARM, (double)i * SMP_ALARM_RATE / AUDIO_RATE, SMP_ALARM_LEN) * 0.3f * 32767.0f;
+        const float ref = samp(SMP_ALARM, (double)i * SMP_ALARM_RATE / AUDIO_RATE, SMP_ALARM_LEN) * 0.3f * AUDIO_MASTER * 32767.0f;
         const int d = abs((int)(ref - buf[i]));
         if (d > worst) worst = d;
     }

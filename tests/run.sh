@@ -70,8 +70,8 @@ SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
 mkdir -p "$SHOTS"
 SRCS="src/game.c src/sprites.c src/scenery.c src/effects.c src/font.c src/font_atlas.c src/audio.c src/audio_data.c"
 # padrão: 240p (320x240) com faixa de HUD; as outras variantes de vídeo ficam em subpastas
-for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DTV_VCK=8"; do
-  case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; "-DTV_VCK=8") D="$SHOTS/tv";; *) D="$SHOTS/480i";; esac
+for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DNO_TV_ADJUST"; do
+  case "$V" in "") D="$SHOTS";; "-DVIDEO_640X240") D="$SHOTS/640x240";; "-DNO_TV_ADJUST") D="$SHOTS/sem_ajuste_tv";; *) D="$SHOTS/480i";; esac
   mkdir -p "$D"
   $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_soft.o
   $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs $V -o /tmp/ratmo_render tests/render_screens.c tests/softgs/softgs.c /tmp/ratmo_main_soft.o $SRCS -lm
@@ -79,15 +79,15 @@ for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DTV_VCK=8"; do
   if [ -z "$V" ]; then /tmp/ratmo_render "$D" 1; /tmp/ratmo_render "$D" 2; /tmp/ratmo_render "$D" 3; /tmp/ratmo_render "$D" 4; fi
 done
 # tela de teste de vídeo (DIAG)
-$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_diag.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_diag.o
 $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_diag tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_diag.o $SRCS -lm
 mkdir -p "$SHOTS/diag" && /tmp/ratmo_render_diag "$SHOTS/diag"
 # teste de cores (DIAG_CORES)
-$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_CORES -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_cores.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_CORES -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_cores.o
 $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_cores tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_cores.o $SRCS -lm
 mkdir -p "$SHOTS/cores" && /tmp/ratmo_render_cores "$SHOTS/cores"
 # teste de UV (DIAG_UV)
-$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_UV -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_uv.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_UV -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_uv.o
 $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_uv tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_uv.o $SRCS -lm
 mkdir -p "$SHOTS/uv" && /tmp/ratmo_render_uv "$SHOTS/uv"
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_render_sfx tests/render_sfx.c src/audio.c src/audio_data.c -lm

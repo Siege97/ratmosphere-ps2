@@ -8,9 +8,13 @@ ifdef VIDEO
 EE_CFLAGS += -D$(VIDEO)
 endif
 
-# TV de tubo que corta as laterais: make TV_VCK=8 (8 unidades de vídeo por pixel = 4:3 quadrado, sem a sobra do gsKit)
-ifdef TV_VCK
-EE_CFLAGS += -DTV_VCK=$(TV_VCK)
+# Ajuste de vídeo para TV de tubo (janela 4:3 quadrada deslocada 2 pixels à esquerda): ligado por padrão.
+#   make NO_TV_ADJUST=1  -> desliga (janela larga do gsKit)      make TV_SHIFT=n -> outro deslocamento, em pixels de jogo
+ifdef NO_TV_ADJUST
+EE_CFLAGS += -DNO_TV_ADJUST
+endif
+ifdef TV_SHIFT
+EE_CFLAGS += -DTV_SHIFT=$(TV_SHIFT)
 endif
 
 ifdef DIAG

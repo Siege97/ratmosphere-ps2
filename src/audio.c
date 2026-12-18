@@ -188,7 +188,7 @@ void audio_mix(int16_t *out, int n)
             }
             acc += s;
         }
-        int q = (int)(acc * 32767.0f);
+        int q = (int)(acc * AUDIO_MASTER * 32767.0f);
         out[i] = (int16_t)(q > 32767 ? 32767 : (q < -32768 ? -32768 : q));
     }
 }

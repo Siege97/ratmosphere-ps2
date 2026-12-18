@@ -24,7 +24,35 @@ O GitHub Actions (`.github/workflows/build.yml`) gera o `ratmosphere.elf` a cada
 
 ## Testar
 
-Abra o `.elf` no PCSX2, ou no console real via ULaunchELF (pendrive / Free McBoot).
+Abra o `.elf` no PCSX2, ou no console real via OPL / ULaunchELF (pendrive / Free McBoot).
+
+Arquivos gerados pelo CI: `ratmosphere.elf` (padrão, 240p), `ratmosphere-480i.elf` (640x448 entrelaçado, na mesma posição),
+`ratmosphere-sem-multitap.elf` (fallback se o multitap atrapalhar as portas 1 e 2) e três ELFs de diagnóstico de vídeo
+(`ratmosphere-teste-video.elf`, `-teste-cores.elf`, `-teste-uv.elf`; sem som nem multitap).
+
+## Ajustes aplicados para o hardware real (leia se algo aparecer deslocado)
+
+Estes ajustes só têm efeito no PS2 real com TV de tubo; o PCSX2 não mostra a diferença. Todos vêm ligados por padrão.
+
+### Ajuste de vídeo para TV de tubo (janela 4:3 quadrada, 2 pixels à esquerda)
+- **Problema:** o gsKit monta o 240p com 2880 unidades de vídeo (VCK) de largura, 9 por pixel em 320. É mais largo que o 4:3
+  quadrado (2560 VCK, 8 por pixel), e a TV de tubo do autor (Philco, componente) cortava ~20 pixels de jogo de cada lado.
+- **O que foi feito** (`src/main.c`, logo depois de `gsKit_init_screen`): `MagH = 7` (8 VCK por pixel), janela de 2560 VCK
+  centrada e deslocada **2 pixels de jogo (16 VCK) para a esquerda** (`TV_SHIFT`, ajuste medido na TV). No 480i o gsKit já usa
+  2560 VCK; lá só o deslocamento muda, e 240p, 640x240 e 480i terminam com o mesmo início de janela (636 VCK; teste em `tests/render_screens.c`).
+- **Efeito colateral:** a imagem fica ~11% mais estreita que com a janela larga, com faixas pretas laterais.
+- **Se der problema:** `make NO_TV_ADJUST=1` volta à janela larga do gsKit; `make TV_SHIFT=n` muda o deslocamento (pixels de
+  jogo, negativo = direita). Um menu de opções para escolher modo de vídeo está planejado.
+
+### Correção de UV das texturas (meio pixel)
+- **Problema:** no PS2 real, um sprite texturizado com UV inteiro lia o texel errado (1 texel deslocado para cima e para a
+  esquerda): bordas de 1 pixel em texturas perdiam dois lados, a lava (retângulos) parecia deslocada dos tijolos (textura) e
+  os balões ganhavam uma ponta. O PCSX2 não reproduz (descoberto com `ratmosphere-teste-uv.elf`).
+- **O que foi feito:** `tsprite()` soma `uv_bias` (0,5) pixel de tela às coordenadas U/V; os detritos giratórios (quad) somam 0,5 texel.
+- **Se der problema:** `uv_bias` em `src/main.c` (0 desliga). A causa exata no GS não foi determinada; o valor foi achado por teste em hardware.
+
+### Volume
+- O mixer aplica `AUDIO_MASTER` (1,5; `src/audio.h`) sobre o nível original do jogo web, com limitação em ±32767.
 
 ## Controles (controles nas portas 1 e 2)
 
@@ -48,5 +76,5 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 3. [x] Física e colisões (portadas de `web/`, com testes)
 4. [x] Até 4 ratinhos, bots com a IA original, combate, pontuação, modos tempo/vidas, menu/pausa/fim, HUD e texto
 5. [x] Áudio: sintetizador em C (blips, ruído e as 4 amostras do jogo web) + audsrv; efeitos nos mesmos pontos do jogo web
-6. [x] Multitap (até 4 jogadores: portas 1 e 2 e os slots do multitap; `ratmosphere-sem-multitap.elf` é o fallback) (hoje: portas 1 e 2)
-7. [x] 240p (320x240 progressivo, escala 1x): campo de 224 linhas centrado na janela visivel (~224 linhas em NTSC), HUD sobre o teto. Variantes: `ratmosphere-640x240.elf` e `ratmosphere-480i.elf`
+6. [x] Multitap (até 4 jogadores: portas 1 e 2 e os slots do multitap; `ratmosphere-sem-multitap.elf` é o fallback) (implementado; ainda não confirmado pelo autor com 3 e 4 controles)
+7. [x] 240p (320x240 progressivo, escala 1x): campo de 224 linhas centrado na janela visivel (~224 linhas em NTSC), HUD sobre o teto. Variantes: `ratmosphere-480i.elf` (código para 640x240 progressivo: `make VIDEO=VIDEO_640X240`). Ajuste de TV: ver acima.

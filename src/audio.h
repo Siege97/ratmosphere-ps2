@@ -10,6 +10,7 @@
 
 #define AUDIO_RATE 48000          /* Hz, mono (o main.c duplica para estéreo) */
 #define AUDIO_VOICES 24
+#define AUDIO_MASTER 1.5f         /* ganho global sobre o nível do jogo web (+50%); a soma é limitada em 16 bits */
 
 void audio_init(void);                          /* silencia tudo */
 void audio_play(int sfx, int arg);              /* dispara um efeito (Sfx de game.h; arg: ver game.h) */
