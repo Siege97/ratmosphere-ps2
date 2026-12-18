@@ -611,7 +611,7 @@ static u16 pad_buttons(int pl)
     return 0;                                                      /* desconectado: sem botões */
 }
 
-#ifdef DIAG_CORES
+#if defined(DIAG_CORES) || defined(DIAG_UV)
 /* ---------- teste de cores: borda e miolo por caminhos diferentes (variante DIAG_CORES) ----------
    Quadrados de 20x20: borda branca de 1 px, margem preta de 1 px e miolo de 16x16 nas cores do jogo.
    A: borda por retângulos, miolo por textura.   B: borda por textura, miolo por retângulo.
@@ -635,9 +635,10 @@ static void sq_border_rect(const View *v, int x, int y)
     rect(v, (float)x, (float)y, 20, 1, 0xFFFFFF); rect(v, (float)x, (float)(y + 19), 20, 1, 0xFFFFFF);
     rect(v, (float)x, (float)y, 1, 20, 0xFFFFFF); rect(v, (float)(x + 19), (float)y, 1, 20, 0xFFFFFF);
 }
-static void sq_border_tex(const View *v, int x, int y) { tsprite(v, &tex_test, (float)x, (float)y, 20, 20, 0, 32, 20, 52); }
-static void sq_fill_rect(const View *v, int x, int y, int i) { rect(v, (float)(x + 2), (float)(y + 2), 16, 16, sprites_pal_rgb(TEST_PAL[i])); }
-static void sq_fill_tex(const View *v, int x, int y, int i) { tsprite(v, &tex_test, (float)(x + 2), (float)(y + 2), 16, 16, (float)(i * 16), 0, (float)(i * 16 + 16), 16); }
+__attribute__((unused)) static void sq_border_tex(const View *v, int x, int y) { tsprite(v, &tex_test, (float)x, (float)y, 20, 20, 0, 32, 20, 52); }
+__attribute__((unused)) static void sq_fill_rect(const View *v, int x, int y, int i) { rect(v, (float)(x + 2), (float)(y + 2), 16, 16, sprites_pal_rgb(TEST_PAL[i])); }
+__attribute__((unused)) static void sq_fill_tex(const View *v, int x, int y, int i) { tsprite(v, &tex_test, (float)(x + 2), (float)(y + 2), 16, 16, (float)(i * 16), 0, (float)(i * 16 + 16), 16); }
+#ifdef DIAG_CORES
 static void draw_cores(const View *v)
 {
     static const char *lab[4] = { "A BORDA RET  MIOLO TEX", "B BORDA TEX  MIOLO RET", "C TUDO RET (CONTROLE)", "D TUDO TEX (CONTROLE)" };
@@ -655,6 +656,63 @@ static void draw_cores(const View *v)
     }
 }
 #endif
+
+#ifdef DIAG_UV
+/* ---------- teste de UV: o mesmo anel de 20x20 por sprite e por quad, com variações de UV, tamanho, posição e filtro ----------
+   REF = anel por retângulos (o que deve aparecer). Cada linha tem um tipo de desenho; se algum cabe, é o que o PS2 real aceita. */
+static GSTEXTURE tex_ring;
+static uint32_t ring_pix[64 * 32] __attribute__((aligned(128)));
+static void ring_build(void)
+{
+    for (int y = 0; y < 20; y++)
+        for (int x = 0; x < 20; x++)
+            ring_pix[y * 64 + x] = (x == 0 || y == 0 || x == 19 || y == 19) ? 0x80FFFFFFu : 0;
+}
+static void ring_quad(const View *v, GSTEXTURE *t, float x, float y, float w, float h, float u0, float v0, float u1, float v1)
+{
+    gsKit_prim_quad_texture(v->gs, t,
+        v->ox + x * SX, v->oy + y * SY, u0, v0,
+        v->ox + (x + w) * SX, v->oy + y * SY, u1, v0,
+        v->ox + x * SX, v->oy + (y + h) * SY, u0, v1,
+        v->ox + (x + w) * SX, v->oy + (y + h) * SY, u1, v1,
+        1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00));
+}
+static void draw_uv(const View *v)
+{
+    static const char *lab[9] = { "REF", "0", "+.5", "-.5", "+1", "-1", "21", "X.5", "LIN" };
+    static const char *title[3] = { "SPRITE 128X64", "SPRITE 64X32", "QUAD 128X64" };
+    draw_text(v, "TESTE DE UV", SAFE_X, 12, 8, 7);
+    GSTEXTURE lin128 = tex_test, lin64 = tex_ring;
+    lin128.Filter = GS_FILTER_LINEAR; lin64.Filter = GS_FILTER_LINEAR;
+    for (int r = 0; r < 3; r++) {
+        const int y = 52 + r * 56;
+        draw_text(v, title[r], SAFE_X, y - 12, 8, 6);
+        GSTEXTURE *t = r == 1 ? &tex_ring : &tex_test;
+        GSTEXTURE *tl = r == 1 ? &lin64 : &lin128;
+        const float bu = 0, bv = r == 1 ? 0.0f : 32.0f;               /* onde o anel começa na textura */
+        for (int i = 0; i < 9; i++) {
+            const float x = 12.0f + i * 34;
+            draw_text(v, lab[i], (int)x, y + 24, 8, 13);
+            if (i == 0) { sq_border_rect(v, (int)x, y); continue; }
+            float xx = x, yy = (float)y, w = 20, h = 20, du = 0, dv = 0, u1 = bu + 20, v1 = bv + 20;
+            GSTEXTURE *tt = t;
+            switch (i) {
+                case 2: du = dv = 0.5f; break;
+                case 3: du = dv = -0.5f; break;
+                case 4: du = dv = 1.0f; break;
+                case 5: du = dv = -1.0f; break;
+                case 6: w = h = 21; u1 = bu + 21; v1 = bv + 21; break;
+                case 7: xx += 0.5f; yy += 0.5f; break;
+                case 8: tt = tl; break;
+                default: break;
+            }
+            if (r == 2) ring_quad(v, tt, xx, yy, w, h, bu + du, bv + dv, u1 + du, v1 + dv);
+            else tsprite(v, tt, xx, yy, w, h, bu + du, bv + dv, u1 + du, v1 + dv);
+        }
+    }
+}
+#endif
+#endif                                                              /* DIAG_CORES || DIAG_UV */
 
 #ifdef DIAG
 /* ---------- tela de teste de vídeo (variante DIAG) ----------
@@ -764,10 +822,16 @@ int main(void)
     upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
     upload_texture(gs, &tex_bg, g_bg_tex, BG_TEX_W, BG_TEX_H);
     upload_texture(gs, &tex_font, g_font_atlas, FONT_ATLAS_W, FONT_ATLAS_H);
-#ifdef DIAG_CORES
+#if defined(DIAG_CORES) || defined(DIAG_UV)
     test_build();
+#ifdef DIAG_UV
+    ring_build();
+#endif
     FlushCache(0);
     upload_texture(gs, &tex_test, test_pix, 128, 64);
+#ifdef DIAG_UV
+    upload_texture(gs, &tex_ring, ring_pix, 64, 32);
+#endif
 #endif
 
     gsKit_mode_switch(gs, GS_ONESHOT);
@@ -824,9 +888,11 @@ int main(void)
         if (g_phase == PH_PLAY) game_step(pads, dt);
         else game_idle(dt);
         pump_audio();
-#if defined(DIAG) || defined(DIAG_CORES)
+#if defined(DIAG) || defined(DIAG_CORES) || defined(DIAG_UV)
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
-#ifdef DIAG_CORES
+#if defined(DIAG_UV)
+        draw_uv(&v);
+#elif defined(DIAG_CORES)
         draw_cores(&v);
 #else
         draw_diag(&v);

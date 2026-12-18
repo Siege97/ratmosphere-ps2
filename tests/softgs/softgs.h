@@ -21,6 +21,7 @@ struct padButtonStatus { u16 btns; };
 #define GS_ONESHOT 0
 #define GS_PSM_CT32 0
 #define GS_FILTER_NEAREST 0
+#define GS_FILTER_LINEAR 1
 #define GS_SETTING_ON 1
 #define GS_SETTING_OFF 0
 #define GSKIT_ALLOC_USERBUFFER 1

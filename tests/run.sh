@@ -86,6 +86,10 @@ mkdir -p "$SHOTS/diag" && /tmp/ratmo_render_diag "$SHOTS/diag"
 $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_CORES -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_cores.o
 $CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_cores tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_cores.o $SRCS -lm
 mkdir -p "$SHOTS/cores" && /tmp/ratmo_render_cores "$SHOTS/cores"
+# teste de UV (DIAG_UV)
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG_UV -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_uv.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_uv tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_uv.o $SRCS -lm
+mkdir -p "$SHOTS/uv" && /tmp/ratmo_render_uv "$SHOTS/uv"
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_render_sfx tests/render_sfx.c src/audio.c src/audio_data.c -lm
 /tmp/ratmo_render_sfx "$SHOTS/sfx_preview.wav" > "$SHOTS/sfx_preview.txt"
 echo "capturas de tela e audio em $SHOTS"
