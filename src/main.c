@@ -458,13 +458,19 @@ static void draw_rings(const View *v)
     }
 }
 
-static void draw_popups(const View *v)                             /* "+1" sobe e some em cima de quem pontuou */
+static void draw_popups(const View *v)                             /* número que sobe e some: pontos (amarelo) ou vidas restantes (branco) */
 {
     for (int i = 0; i < g_npopups; i++) {
-        const Mouse *m = &g_mice[g_popups[i].mouse];
-        const float t = g_popups[i].t, a = fminf(1.0f, 2 * (1 - t));
+        const Popup *p = &g_popups[i];
+        const Mouse *m = &g_mice[p->mouse];
+        const float t = p->t, a = fminf(1.0f, 2 * (1 - t));
+        char s[16];
+        snprintf(s, sizeof s, "%d", p->val > 99 ? 99 : p->val);
+        const float w = (float)font_text_w(s, 8);
+        const float bx = (p->fixed ? p->x : m->x) + 4, by = p->fixed ? p->y : m->y;       /* ponto de referência do ratinho: x + 4 é o centro */
+        const float x = fminf(fmaxf(bx - w / 2, 0), SCR_W - w);
         cur_alpha = (int)(a * 0x80 + 0.5f);
-        draw_text(v, "+1", m->x - 3, m->y - 20 - t * 10, 8, 10);
+        draw_text(v, s, x, by - 20 - t * 10, 8, p->white ? 7 : 10);
         cur_alpha = 0x80;
     }
 }
@@ -473,7 +479,7 @@ static void draw_popups(const View *v)                             /* "+1" sobe 
 static void draw_countdown(const View *v)
 {
     if (g_phase != PH_PLAY || g_opts.mode != MODE_TIME || g_matchT <= 0 || g_matchT > 10) return;
-    char s[8];
+    char s[16];
     snprintf(s, sizeof s, "%d", (int)ceilf(g_matchT));
     const float fr = 1 - (g_matchT - floorf(g_matchT)), amp = 0.5f + (1 - g_matchT / 10) * 2;
     const float ox = jsr((game_rndf() - 0.5f) * 2 * amp), oy = jsr((game_rndf() - 0.5f) * 2 * amp);
@@ -520,20 +526,24 @@ static void draw_hud(const View *v)
         draw_text(v, ts, SAFE_X + 2, y, 8, low ? 8 : 7);
         y += 10;                                                    /* os pontos ficam embaixo do relógio */
     }
-    int x = SAFE_X + 2;
+    /* Espaço fixo, como numa fonte monoespaçada: cada ratinho tem uma casa de 2 dígitos (máximo 99; 3+1+3 = 7 pixels) e as
+       casas ficam a 9 pixels uma da outra, então 4 ratinhos ocupam 34 pixels, cabendo sob o relógio (35). No modo vidas
+       a casa leva o coração (5) + 1 + 1 dígito (as vidas vão até 9): 9 pixels, a 11 uma da outra. Número alinhado à esquerda da casa. */
+    const int pitch = g_opts.mode == MODE_TIME ? 9 : 11;
     for (int i = 0; i < game_nactive(); i++) {
         const Mouse *m = &g_mice[i];
-        char s[8];
+        const int x = SAFE_X + 2 + i * pitch;
+        char s[16];
         cur_alpha = m->state == S_OUT ? 38 : 0x80;
         const u32 rgb = sprites_pal_rgb(sprites_body_color(m->look));
         if (g_opts.mode == MODE_TIME) {
-            snprintf(s, sizeof s, "%d", m->score);
+            snprintf(s, sizeof s, "%d", m->score > 99 ? 99 : m->score);
+            draw_micro(v, s, x, y, rgb);
         } else {
             draw_heart5(v, x, y);
-            x += 6;
-            snprintf(s, sizeof s, "%d", m->lives);
+            snprintf(s, sizeof s, "%d", m->lives > 9 ? 9 : m->lives);
+            draw_micro(v, s, x + 6, y, rgb);
         }
-        x += draw_micro(v, s, x, y, rgb) + 6;
     }
     cur_alpha = 0x80;
     clip_top = 0;

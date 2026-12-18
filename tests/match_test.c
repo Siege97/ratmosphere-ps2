@@ -69,7 +69,13 @@ static void test_time_scoring(void)
     drop_in_lava(1);
     CHECK(g_mice[1].state == S_PLUNGE, "o alvo deveria cair na lava");
     CHECK(g_mice[0].score == 1, "quem acertou por último deveria pontuar (score=%d)", g_mice[0].score);
-    CHECK(g_npopups == 1, "deveria mostrar o +1 (%d)", g_npopups);
+    CHECK(g_npopups == 1, "deveria mostrar o número (%d)", g_npopups);
+    CHECK(g_popups[0].mouse == 0 && g_popups[0].val == 1 && !g_popups[0].white && !g_popups[0].fixed,
+          "popup do ponto: deveria mostrar a pontuação atual (1) em amarelo, em cima de quem pontuou (rato %d, valor %d)", g_popups[0].mouse, g_popups[0].val);
+    g_mice[0].score = 7;                                  /* o segundo ponto mostra 8, não +1 */
+    g_npopups = 0; g_mice[1].state = S_ALIVE; g_mice[1].lastAtk = 0; g_mice[1].lastAtkT = g_simT;
+    drop_in_lava(1);
+    CHECK(g_npopups == 1 && g_popups[0].val == 8, "popup deveria mostrar a pontuação atual (8), mostrou %d", g_npopups ? g_popups[0].val : -1);
 
     game_init(25); g_opts.bots = 1;                      /* acerto antigo (>8 s): ninguém pontua */
     g_simT = 20;
@@ -80,6 +86,17 @@ static void test_time_scoring(void)
     game_init(26); g_opts.bots = 1;                      /* cair sozinho não dá ponto a ninguém */
     drop_in_lava(1);
     CHECK(g_mice[0].score == 0 && g_mice[1].score == 0, "queda sem atacante não pontua");
+}
+
+static void test_lives_popup(void)
+{
+    game_init(40); g_opts.bots = 1; g_opts.mode = MODE_LIVES;
+    g_mice[1].lives = 3;
+    drop_in_lava(1);
+    CHECK(g_mice[1].lives == 2, "a queda custa 1 vida (%d)", g_mice[1].lives);
+    CHECK(g_npopups == 1 && g_popups[0].mouse == 1 && g_popups[0].val == 2 && g_popups[0].white && g_popups[0].fixed,
+          "popup de vidas: 2 em branco, parado onde o ratinho caiu (n=%d)", g_npopups);
+    CHECK(g_popups[0].x == g_popups[0].x && g_popups[0].y > 0, "posição do popup de vidas");
 }
 
 static void test_time_end_and_restart(void)
@@ -374,6 +391,7 @@ int main(void)
     test_combat_respects_protection();
     test_body_bounce();
     test_time_scoring();
+    test_lives_popup();
     test_time_end_and_restart();
     test_lives_mode();
     test_menu();

@@ -284,13 +284,14 @@ static void on_death(Mouse *m)
 {
     if (g_opts.mode == MODE_LIVES) {
         if (--m->lives <= 0) { m->lives = 0; m->out = 1; }
+        if (g_npopups < 8) { Popup *p = &g_popups[g_npopups++]; p->mouse = (int)(m - g_mice); p->t = 0; p->val = m->lives; p->white = 1; p->fixed = 1; p->x = m->x; p->y = m->y; }
         m->lastAtk = -1;
         return;
     }
     if (m->lastAtk >= 0 && &g_mice[m->lastAtk] != m && g_simT - m->lastAtkT < 8) {
         Mouse *a = &g_mice[m->lastAtk];
         a->score++;
-        if (g_npopups < 8) { g_popups[g_npopups].mouse = m->lastAtk; g_popups[g_npopups].t = 0; g_npopups++; }
+        if (g_npopups < 8) { Popup *p = &g_popups[g_npopups++]; p->mouse = m->lastAtk; p->t = 0; p->val = a->score; p->white = 0; p->fixed = 0; p->x = p->y = 0; }
         if (a->ctl >= 0) sfx(SFX_POINT, 0);
     }
     m->lastAtk = -1;
