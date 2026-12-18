@@ -17,6 +17,10 @@ ifdef DIAG
 EE_CFLAGS += -DDIAG
 endif
 
+ifdef DIAG_CORES
+EE_CFLAGS += -DDIAG_CORES
+endif
+
 ifdef NO_MTAP
 EE_CFLAGS += -DNO_MTAP
 endif

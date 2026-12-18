@@ -611,6 +611,51 @@ static u16 pad_buttons(int pl)
     return 0;                                                      /* desconectado: sem botões */
 }
 
+#ifdef DIAG_CORES
+/* ---------- teste de cores: borda e miolo por caminhos diferentes (variante DIAG_CORES) ----------
+   Quadrados de 20x20: borda branca de 1 px, margem preta de 1 px e miolo de 16x16 nas cores do jogo.
+   A: borda por retângulos, miolo por textura.   B: borda por textura, miolo por retângulo.
+   C: tudo por retângulos (controle).             D: tudo por textura (controle). */
+static GSTEXTURE tex_test;
+static uint32_t test_pix[128 * 64] __attribute__((aligned(128)));
+static const int TEST_PAL[8] = { 8, 9, 10, 11, 12, 13, 14, 7 };    /* vermelho, laranja, amarelo, verde, azul, lilás, rosa, branco */
+static void test_build(void)
+{
+    for (int i = 0; i < 8; i++) {                                  /* miolos: 8 tiles sólidos de 16x16 na linha de cima */
+        const uint32_t rgb = sprites_pal_rgb(TEST_PAL[i]);
+        const uint32_t px = ((rgb >> 16) & 0xFF) | (((rgb >> 8) & 0xFF) << 8) | ((rgb & 0xFF) << 16) | 0x80000000u;
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) test_pix[y * 128 + i * 16 + x] = px;
+    }
+    for (int y = 0; y < 20; y++)                                   /* borda: anel branco de 1 px, interior transparente */
+        for (int x = 0; x < 20; x++)
+            test_pix[(32 + y) * 128 + x] = (x == 0 || y == 0 || x == 19 || y == 19) ? 0x80FFFFFFu : 0;
+}
+static void sq_border_rect(const View *v, int x, int y)
+{
+    rect(v, (float)x, (float)y, 20, 1, 0xFFFFFF); rect(v, (float)x, (float)(y + 19), 20, 1, 0xFFFFFF);
+    rect(v, (float)x, (float)y, 1, 20, 0xFFFFFF); rect(v, (float)(x + 19), (float)y, 1, 20, 0xFFFFFF);
+}
+static void sq_border_tex(const View *v, int x, int y) { tsprite(v, &tex_test, (float)x, (float)y, 20, 20, 0, 32, 20, 52); }
+static void sq_fill_rect(const View *v, int x, int y, int i) { rect(v, (float)(x + 2), (float)(y + 2), 16, 16, sprites_pal_rgb(TEST_PAL[i])); }
+static void sq_fill_tex(const View *v, int x, int y, int i) { tsprite(v, &tex_test, (float)(x + 2), (float)(y + 2), 16, 16, (float)(i * 16), 0, (float)(i * 16 + 16), 16); }
+static void draw_cores(const View *v)
+{
+    static const char *lab[4] = { "A BORDA RET  MIOLO TEX", "B BORDA TEX  MIOLO RET", "C TUDO RET (CONTROLE)", "D TUDO TEX (CONTROLE)" };
+    draw_text(v, "TESTE DE CORES", SAFE_X, 12, 8, 7);
+    for (int r = 0; r < 4; r++) {
+        const int y = 40 + r * 46;
+        draw_text(v, lab[r], SAFE_X, y - 11, 8, 6);
+        for (int i = 0; i < 8; i++) {
+            const int x = 32 + i * 32;
+            if (r == 0)      { sq_border_rect(v, x, y); sq_fill_tex(v, x, y, i); }
+            else if (r == 1) { sq_border_tex(v, x, y);  sq_fill_rect(v, x, y, i); }
+            else if (r == 2) { sq_border_rect(v, x, y); sq_fill_rect(v, x, y, i); }
+            else             { sq_border_tex(v, x, y);  sq_fill_tex(v, x, y, i); }
+        }
+    }
+}
+#endif
+
 #ifdef DIAG
 /* ---------- tela de teste de vídeo (variante DIAG) ----------
  * Serve para separar defeito do jogo de defeito do vídeo da TV: toda cor aparece ao lado de linhas brancas de 1 pixel
@@ -719,6 +764,11 @@ int main(void)
     upload_texture(gs, &tex_balloon, g_balloon_atlas, BAL_ATLAS_W, BAL_ATLAS_H);
     upload_texture(gs, &tex_bg, g_bg_tex, BG_TEX_W, BG_TEX_H);
     upload_texture(gs, &tex_font, g_font_atlas, FONT_ATLAS_W, FONT_ATLAS_H);
+#ifdef DIAG_CORES
+    test_build();
+    FlushCache(0);
+    upload_texture(gs, &tex_test, test_pix, 128, 64);
+#endif
 
     gsKit_mode_switch(gs, GS_ONESHOT);
 
@@ -774,9 +824,13 @@ int main(void)
         if (g_phase == PH_PLAY) game_step(pads, dt);
         else game_idle(dt);
         pump_audio();
-#ifdef DIAG
+#if defined(DIAG) || defined(DIAG_CORES)
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
+#ifdef DIAG_CORES
+        draw_cores(&v);
+#else
         draw_diag(&v);
+#endif
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
         audio_advance();

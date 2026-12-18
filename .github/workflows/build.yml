@@ -37,6 +37,8 @@ jobs:
         run: rm -f src/main.o && make TV_VCK=8 EE_BIN=ratmosphere-tv.elf
       - name: Build ELF de teste de video (linhas brancas nas bordas exatas)
         run: rm -f src/main.o && make DIAG=1 TV_VCK=8 NO_AUDIO=1 NO_MTAP=1 EE_BIN=ratmosphere-teste-video.elf
+      - name: Build ELF de teste de cores (borda e miolo por retangulo ou textura)
+        run: rm -f src/main.o && make DIAG_CORES=1 TV_VCK=8 NO_AUDIO=1 NO_MTAP=1 EE_BIN=ratmosphere-teste-cores.elf
       - name: Build ELF 480i (entrelaçado 640x448, o modo anterior)
         run: rm -f src/main.o && make VIDEO=VIDEO_480I EE_BIN=ratmosphere-480i.elf
       - name: Build ELF sem som (para diagnosticar se o problema é o áudio)
@@ -49,5 +51,6 @@ jobs:
             ratmosphere-sem-multitap.elf
             ratmosphere-tv.elf
             ratmosphere-teste-video.elf
+            ratmosphere-teste-cores.elf
             ratmosphere-480i.elf
             ratmosphere-sem-som.elf
