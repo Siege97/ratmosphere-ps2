@@ -13,6 +13,10 @@ ifdef TV_VCK
 EE_CFLAGS += -DTV_VCK=$(TV_VCK)
 endif
 
+ifdef DIAG
+EE_CFLAGS += -DDIAG
+endif
+
 ifdef NO_MTAP
 EE_CFLAGS += -DNO_MTAP
 endif

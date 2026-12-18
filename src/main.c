@@ -611,6 +611,50 @@ static u16 pad_buttons(int pl)
     return 0;                                                      /* desconectado: sem botões */
 }
 
+#ifdef DIAG
+/* ---------- tela de teste de vídeo (variante DIAG) ----------
+ * Serve para separar defeito do jogo de defeito do vídeo da TV: toda cor aparece ao lado de linhas brancas de 1 pixel
+ * nas bordas EXATAS. Na TV, se a cor passar das linhas (para qualquer lado), é o sinal analógico que a espalha. Se o
+ * desenho por textura sair diferente do desenho por retângulos, é o GS. */
+static void vline(const View *v, int x, int y0, int y1) { rect(v, (float)x, (float)y0, 1, (float)(y1 - y0), 0xFFFFFF); }
+
+static void flat_balloon(const View *v, int x, int y, int s)     /* o mesmo balão (7x8), um retângulo por pixel */
+{
+    for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 7; i++) {
+            const uint32_t c = g_balloon_atlas[j * BAL_ATLAS_W + i];
+            if ((c >> 24) < 0x40) continue;
+            rect(v, (float)(x + i * s), (float)(y + j * s), (float)s, (float)s, ((c & 255) << 16) | (((c >> 8) & 255) << 8) | ((c >> 16) & 255));
+        }
+}
+
+static void draw_diag(const View *v)
+{
+    draw_text(v, "TESTE DE VIDEO", SAFE_X, 14, 8, 7);
+    draw_text(v, "COR NAO PODE PASSAR DAS LINHAS", SAFE_X, 24, 8, 6);
+    static const int pal[5] = { 8, 10, 11, 12, 14 };               /* vermelho, amarelo, verde, azul, rosa */
+    for (int i = 0; i < 5; i++) {                                  /* A: cor chapada entre duas linhas brancas */
+        const int x = 36 + i * 52;
+        rect(v, (float)x, 44, 24, 52, sprites_pal_rgb(pal[i]));
+        vline(v, x - 1, 40, 100);
+        vline(v, x + 24, 40, 100);
+    }
+    {   /* B: balão 1x e 4x, por textura e por retângulos */
+        const int y = 112;
+        tsprite(v, &tex_balloon, 40, (float)y + 8, 7, 8, 0, 0, 7, 8);        vline(v, 39, y, y + 28); vline(v, 47, y, y + 28);
+        flat_balloon(v, 80, y + 8, 1);                                       vline(v, 79, y, y + 28); vline(v, 87, y, y + 28);
+        tsprite(v, &tex_balloon, 130, (float)y, 28, 32, 0, 0, 7, 8);         vline(v, 129, y - 4, y + 36); vline(v, 158, y - 4, y + 36);
+        flat_balloon(v, 200, y, 4);                                          vline(v, 199, y - 4, y + 36); vline(v, 228, y - 4, y + 36);
+        draw_text(v, "TEX", 130, y + 38, 8, 13); draw_text(v, "RET", 200, y + 38, 8, 13);
+    }
+    {   /* C: barras de cor lado a lado, com linhas brancas nas pontas */
+        static const int bars[8] = { 7, 8, 9, 10, 11, 12, 13, 14 };
+        for (int i = 0; i < 8; i++) rect(v, (float)(32 + i * 32), 176, 32, 20, sprites_pal_rgb(bars[i]));
+        vline(v, 31, 172, 200); vline(v, 288, 172, 200);
+    }
+}
+#endif
+
 int main(void)
 {
     SifInitRpc(0);
@@ -716,6 +760,14 @@ int main(void)
         if (g_phase == PH_PLAY) game_step(pads, dt);
         else game_idle(dt);
         pump_audio();
+#ifdef DIAG
+        gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
+        draw_diag(&v);
+        gsKit_queue_exec(gs);
+        gsKit_sync_flip(gs);
+        audio_advance();
+        continue;
+#endif
 
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         View sv = v;                                                       /* a cena treme quando alguém bate no chão */

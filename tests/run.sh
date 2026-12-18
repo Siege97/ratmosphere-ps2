@@ -78,6 +78,10 @@ for V in "" "-DVIDEO_640X240" "-DVIDEO_480I" "-DTV_VCK=8"; do
   /tmp/ratmo_render "$D" 0
   if [ -z "$V" ]; then /tmp/ratmo_render "$D" 1; /tmp/ratmo_render "$D" 2; /tmp/ratmo_render "$D" 3; /tmp/ratmo_render "$D" 4; fi
 done
+# tela de teste de vídeo (DIAG)
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -DDIAG -DTV_VCK=8 -Dmain=game_main -c src/main.c -o /tmp/ratmo_main_diag.o
+$CC -std=gnu99 -Wall -Wextra -O2 -Itests/softgs -o /tmp/ratmo_render_diag tests/render_diag.c tests/softgs/softgs.c /tmp/ratmo_main_diag.o $SRCS -lm
+mkdir -p "$SHOTS/diag" && /tmp/ratmo_render_diag "$SHOTS/diag"
 $CC -std=c99 -Wall -Wextra -O2 -o /tmp/ratmo_render_sfx tests/render_sfx.c src/audio.c src/audio_data.c -lm
 /tmp/ratmo_render_sfx "$SHOTS/sfx_preview.wav" > "$SHOTS/sfx_preview.txt"
 echo "capturas de tela e audio em $SHOTS"
