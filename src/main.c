@@ -458,7 +458,15 @@ static void draw_rings(const View *v)
     }
 }
 
-static void draw_popups(const View *v)                             /* número que sobe e some: pontos (amarelo) ou vidas restantes (branco) */
+static void draw_chevron5(const View *v, int x, int y, int up, int pal)      /* seta 5x3: ^ para pontos, v para vidas */
+{
+    static const char *U[3] = { "..X..", ".X.X.", "X...X" };
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 5; c++)
+            if (U[up ? r : 2 - r][c] == 'X') rect(v, (float)(x + c), (float)(y + r), 1, 1, sprites_pal_rgb(pal));
+}
+
+static void draw_popups(const View *v)                             /* número que sobe e some: pontos (amarelo, ^) ou vidas restantes (branco, v) */
 {
     for (int i = 0; i < g_npopups; i++) {
         const Popup *p = &g_popups[i];
@@ -466,11 +474,14 @@ static void draw_popups(const View *v)                             /* número qu
         const float t = p->t, a = fminf(1.0f, 2 * (1 - t));
         char s[16];
         snprintf(s, sizeof s, "%d", p->val > 99 ? 99 : p->val);
-        const float w = (float)font_text_w(s, 8);
+        const int pal = p->white ? 7 : 10;
+        const float w = (float)font_text_w(s, 8) + 6;                 /* seta (5 px) + 1 px de espaço + número */
         const float bx = (p->fixed ? p->x : m->x) + 4, by = p->fixed ? p->y : m->y;       /* ponto de referência do ratinho: x + 4 é o centro */
-        const float x = fminf(fmaxf(bx - w / 2, 0), SCR_W - w);
+        const int x = (int)jsr(fminf(fmaxf(bx - w / 2, 0), SCR_W - w));
+        const int y = (int)jsr(by - 20 - t * 10);
         cur_alpha = (int)(a * 0x80 + 0.5f);
-        draw_text(v, s, x, by - 20 - t * 10, 8, p->white ? 7 : 10);
+        draw_chevron5(v, x, y + 3, !p->white, pal);
+        draw_text(v, s, (float)(x + 6), (float)y, 8, pal);
         cur_alpha = 0x80;
     }
 }

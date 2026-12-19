@@ -96,6 +96,12 @@ static void on_frame(int f)
         if (f == 70) { shot("title_joined"); CHECK(g_mice[0].ctl == 0 && g_mice[1].ctl == 1, "pads deveriam controlar as vagas 0 e 1"); }
         if (f == 85) CHECK(g_phase == PH_PLAY, "Start deveria iniciar a partida (fase %d)", g_phase);
         if (f == 200) shot("play");
+        if (f == 201) {                                           /* um ponto (amarelo, ^) e uma vida restante (branco, v) para conferir as setas */
+            g_npopups = 0;
+            g_popups[g_npopups++] = (Popup){ .mouse = 0, .t = 0.2f, .val = 12, .white = 0, .fixed = 0 };
+            g_popups[g_npopups++] = (Popup){ .mouse = 1, .t = 0.2f, .val = 3, .white = 1, .fixed = 1, .x = 150, .y = 150 };
+        }
+        if (f == 202) shot("popups");
         if (f == 302) { shot("paused"); CHECK(g_phase == PH_PAUSED, "deveria pausar"); }
         if (f == 308) CHECK(g_phase == PH_PLAY, "deveria continuar");
         if (f == 400) { g_matchT = 5.6f; }
