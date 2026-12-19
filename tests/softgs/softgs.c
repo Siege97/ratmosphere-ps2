@@ -232,6 +232,13 @@ static void chunk(FILE *f, const char *type, const u8 *data, u32 len)
     fwrite(c, 1, 4, f);
 }
 
+int softgs_pixel(int x, int y, u8 rgb[3])
+{
+    if (x < 0 || y < 0 || x >= g_gs.Width || y >= g_gs.Height) return 0;
+    memcpy(rgb, fb[y][x], 3);
+    return 1;
+}
+
 int softgs_dump_png(const char *path)
 {
     FILE *f = fopen(path, "wb");

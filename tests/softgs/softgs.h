@@ -70,6 +70,7 @@ void gsKit_set_display_offset(GSGLOBAL *g, int x, int y);
 int mtapInit(void); int mtapPortOpen(int p); int mtapGetConnection(int p); int padPortClose(int p, int s);
 extern int softgs_mtap_loaded;                              /* MTAPMAN carrega? (1 por padrão) */
 extern void (*softgs_on_frame)(int frame);                  /* chamado ao terminar cada quadro */
+int softgs_pixel(int x, int y, u8 rgb[3]);                    /* pixel do quadro atual (0 se fora da tela) */
 int softgs_dump_png(const char *path);                      /* salva o quadro atual */
 extern int softgs_vram_used;                                /* bytes de textura alocados */
 extern int softgs_audio_underruns;                          /* quadros em que o buffer de áudio esvaziou (depois do 3º) */

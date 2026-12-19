@@ -349,10 +349,16 @@ static void line_px(const View *v, int x0, int y0, int x1, int y1, u32 rgb)
 }
 
 /* ratinho desenhado com o ponto de referência em x (permite repetir do outro lado da tela) */
-/* "vida zero" (modo vidas, contador em 0): o ratinho segue no jogo e pisca devagar em vermelho; morrer agora elimina */
+/* "vida zero" (modo vidas, contador em 0): o ratinho segue no jogo e pisca devagar em vermelho; morrer agora elimina.
+   zero_life: fase "ligada" da piscada (1,5 Hz, como no jogo web), usada também no número do HUD; zero_life_flash: só com o ratinho vivo. */
+static int zero_life(const Mouse *m)
+{
+    return g_opts.mode == MODE_LIVES && m->lives == 0 && !m->out && ((int)floorf(g_clock * 1.5f)) % 2 == 0;
+}
+
 static int zero_life_flash(const Mouse *m)
 {
-    return g_opts.mode == MODE_LIVES && m->lives == 0 && !m->out && fmodf(g_clock, 1.2f) < 0.6f;
+    return zero_life(m) && m->state == S_ALIVE;
 }
 
 static void draw_mouse_at(const View *v, const Mouse *m, float x)
@@ -386,11 +392,6 @@ static void draw_mouse_at(const View *v, const Mouse *m, float x)
     if (isDown) {                                                  /* caído: de cabeça para baixo */
         const float top = jsr(m->y + 4) - SPR_BY;
         tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)(cy + SPR_CH), u1, (float)cy);
-        if (zero_life_flash(m)) {
-            const int al = cur_alpha; cur_alpha = al * 7 / 8; cur_tint = (int)sprites_pal_rgb(8);
-            tsprite(v, &tex_sil, left, top, SPR_CW, SPR_CH, u0, (float)(cy + SPR_CH), u1, (float)cy);
-            cur_tint = -1; cur_alpha = al;
-        }
         for (int k = 0; k < 3; k++) {                              /* estrelinhas girando */
             const float a = g_clock * 5 + k * 2.1f;
             rect(v, jsr(hx + cosf(a) * 5), jsr(m->y - 1 + sinf(a) * 2), 1, 1, 0xFFEC27);
@@ -404,7 +405,7 @@ static void draw_mouse_at(const View *v, const Mouse *m, float x)
         } else {
             tsprite(v, &tex_mouse[look], left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
             if (zero_life_flash(m)) {
-                const int al = cur_alpha; cur_alpha = al * 7 / 8; cur_tint = (int)sprites_pal_rgb(8);
+                const int al = cur_alpha; cur_alpha = al / 2; cur_tint = (int)sprites_pal_rgb(8);
                 tsprite(v, &tex_sil, left, top, SPR_CW, SPR_CH, u0, (float)cy, u1, (float)(cy + SPR_CH));
                 cur_tint = -1; cur_alpha = al;
             }
@@ -571,7 +572,7 @@ static void draw_hud(const View *v)
         } else {
             draw_heart5(v, x, y);
             snprintf(s, sizeof s, "%d", m->lives > 9 ? 9 : m->lives);
-            draw_micro(v, s, x + 6, y, zero_life_flash(m) ? sprites_pal_rgb(8) : rgb);       /* vida zero: número pisca em vermelho junto com o ratinho */
+            draw_micro(v, s, x + 6, y, zero_life(m) ? sprites_pal_rgb(8) : rgb);       /* vida zero: número pisca em vermelho junto com o ratinho */
         }
     }
     cur_alpha = 0x80;

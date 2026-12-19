@@ -3,6 +3,7 @@
  * menu, partida, pausa, contagem final e fim de partida, nos dois modos. Uso: render_screens <pasta de saída>
  * Também confere o uso de VRAM das texturas e que os desenhos realmente aparecem (pixels diferentes do fundo).
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -113,11 +114,24 @@ static void on_frame(int f)
         if (f == 60) { CHECK(g_opts.mode == MODE_LIVES && g_opts.lives == 5, "menu: modo vidas com 5 vidas (%d,%d)", g_opts.mode, g_opts.lives); }
         if (f == 200) { g_mice[0].lives = 2; g_mice[1].lives = 4; }
         if (f == 210) shot("lives_play");
-        if (f == 212) g_mice[0].lives = 0;                              /* vida zero: pisca em vermelho, 0,6 s ligado e 0,6 s desligado */
-        if (f == 214) shot("zero_a");
-        if (f == 232) shot("zero_b");
-        if (f == 250) shot("zero_c");
-        if (f == 270) { g_mice[1].lives = 0; g_mice[1].out = 1; g_mice[1].state = S_OUT; }
+        if (f == 212) { g_mice[0].lives = 0; g_mice[0].state = S_ALIVE; g_mice[0].balloons[0] = g_mice[0].balloons[1] = 1; g_mice[0].vy = 0; g_mice[0].blink = 0; }                              /* vida zero: pisca em vermelho devagar (1,5 Hz, 50%) */
+        if (f >= 214 && f <= 274 && (f - 214) % 12 == 0) { char nm[16]; snprintf(nm, sizeof nm, "zero_%d", (f - 214) / 12); shot(nm); }
+        if (f >= 214 && f < 280) {                                      /* piscada: número do HUD vermelho na fase ligada; ratinho com 50% de vermelho */
+            static int on_hud, off_hud, on_body, off_body, alive_on;
+            u8 px[3];
+            int red = 0, mix = 0;
+            for (int y = 24; y < 29; y++) for (int x = 24; x < 27; x++) if (softgs_pixel(x, y, px) && px[0] == 255 && px[1] == 0 && px[2] == 77) red++;
+            const int bx = (int)g_mice[0].x - 6, by = (int)g_mice[0].y + 8 - 8;
+            for (int y = by; y < by + 24; y++) for (int x = bx; x < bx + 24; x++)
+                if (softgs_pixel(x, y, px) && abs(px[0] - 148) < 4 && abs(px[1] - 86) < 4 && abs(px[2] - 166) < 4) mix++;
+            if (red > 3) { on_hud++; if (g_mice[0].state == S_ALIVE && !(g_mice[0].blink > 0 && ((int)floorf(g_mice[0].blink * 16)) % 2 == 0)) { alive_on++; if (mix > 6) on_body++; } } else { off_hud++; if (mix > 0) off_body++; }
+            if (f == 279) {
+                CHECK(on_hud > 20 && off_hud > 20, "piscada de vida zero: o HUD deveria alternar (ligado %d, desligado %d quadros)", on_hud, off_hud);
+                CHECK(alive_on >= 10 && on_body == alive_on, "ratinho deveria ficar avermelhado na fase ligada (%d de %d quadros)", on_body, alive_on);
+                CHECK(off_body == 0, "ratinho nao pode ficar avermelhado na fase desligada (%d quadros)", off_body);
+            }
+        }
+        if (f == 280) { g_mice[1].lives = 0; g_mice[1].out = 1; g_mice[1].state = S_OUT; }
         if (f == 300) { shot("lives_over"); CHECK(g_phase == PH_OVER, "modo vidas deveria terminar (fase %d)", g_phase); exit(0); }
     }
 }

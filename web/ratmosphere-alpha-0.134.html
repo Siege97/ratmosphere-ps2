@@ -1430,8 +1430,9 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
     }
     return o[color];
   }
-  /* "vida zero" (modo vidas, contador em 0): o ratinho segue no jogo e pisca devagar em vermelho (0,6 s ligado, 0,6 s desligado); morrer agora elimina */
-  function zeroLifeFlash(m) { return opts.mode === 'lives' && m.lives === 0 && !m.out && (clock % 1.2) < 0.6; }
+  /* "vida zero" (modo vidas, contador em 0): o ratinho segue no jogo e pisca devagar em vermelho; morrer agora elimina */
+  function zeroLife(m) { return opts.mode === 'lives' && m.lives === 0 && !m.out && Math.floor(clock * 1.5) % 2 === 0; }   /* fase "ligada" da piscada (os números do HUD usam esta) */
+  function zeroLifeFlash(m) { return m.state === 'alive' && zeroLife(m); }
   let curGA = 1;                                          /* opacidade atual do ratinho (50% na fase "fantasma" da piscada) */
   function drawMouseAt(m, x) {
     curGA = (m.blink > 0 && Math.floor(m.blink * 16) % 2 === 0) ? 0.5 : 1;   /* piscada: alterna normal / 50% transparente */
@@ -1464,12 +1465,11 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
       ctx.translate(Math.round(x + 4), Math.round(y + 4));
       ctx.scale(m.facing, -1);
       ctx.drawImage(f, -(BX + 4), -(BY + 4));
-      if (zeroLifeFlash(m)) { ctx.globalAlpha = 0.875 * curGA; ctx.drawImage(tinted(f, PAL[8]), -(BX + 4), -(BY + 4)); ctx.globalAlpha = curGA; }
     } else {
       ctx.translate(Math.round(x + 4), Math.round(y));
       ctx.scale(m.facing, 1);
       ctx.drawImage(ringFrame(m) === 2 ? tinted(f, LOOKS[m.look].body) : f, -(BX + 4), -BY);
-      if (zeroLifeFlash(m) && ringFrame(m) !== 2) { ctx.globalAlpha = 0.875 * curGA; ctx.drawImage(tinted(f, PAL[8]), -(BX + 4), -BY); ctx.globalAlpha = curGA; }   /* vida zero: pisca vermelho devagar */
+      if (zeroLifeFlash(m)) { ctx.globalAlpha = 0.5 * curGA; ctx.drawImage(tinted(f, PAL[8]), -(BX + 4), -BY); ctx.globalAlpha = curGA; }   /* vida zero: pisca vermelho devagar (50%) */
     }
     ctx.restore();
 
@@ -1577,7 +1577,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
       const x = HUD_X + i * pitch, col = LOOKS[m.look].body;
       ctx.globalAlpha = m.state === 'out' ? 0.3 : 1;
       if (opts.mode === 'time') drawMicro(String(Math.min(m.score, 99)), x, y, col);
-      else { drawHeart5(x, y); drawMicro(String(Math.min(m.lives, 9)), x + 6, y, zeroLifeFlash(m) ? PAL[8] : col); }   /* vida zero: o número pisca junto com o ratinho */
+      else { drawHeart5(x, y); drawMicro(String(Math.min(m.lives, 9)), x + 6, y, zeroLife(m) ? PAL[8] : col); }   /* vida zero: o número pisca junto com o ratinho */
       ctx.globalAlpha = 1;
     });
   }
