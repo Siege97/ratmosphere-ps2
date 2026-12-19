@@ -1,0 +1,1819 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ratmosphere (Copy)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: palco central (canvas 320x240 (4:3) sobre preto puro), barra de estado, controles e ajustes lado a lado, uma coluna no celular. Cores: paleta PICO-8. */
+:root {
+  --bg: #000000;
+  --panel: #1D2B53;
+  --line: #5F574F;
+  --ink: #FFF1E8;
+  --muted: #C2C3C7;
+  --accent: #FF004D;
+  --accent-2: #FFEC27;
+  --good: #00E436;
+  --font-display: 'Press Start 2P', 'Courier New', monospace;
+  --font-body: 'VT323', 'Courier New', monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 21px;
+  line-height: 1.25;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+h1 { font-family: var(--font-display); font-size: clamp(14px, 3.6vw, 20px); font-weight: 400; letter-spacing: .04em; margin: 0; color: var(--accent-2); text-wrap: balance; }
+.sub { margin: 0; color: var(--muted); }
+.subrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ver { font-size: 11px; color: var(--muted); opacity: .7; white-space: nowrap; margin-left: auto; text-align: right; }
+
+.stage { background: #000; border: 4px solid var(--line); border-radius: 4px; line-height: 0; overflow: hidden; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 320 / 240; image-rendering: pixelated; }
+
+.status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; }
+.hint { margin: 0; color: var(--accent-2); min-width: 0; }
+.vals { display: flex; flex-wrap: wrap; gap: 4px 18px; font-variant-numeric: tabular-nums; }
+.vals b { font-weight: 400; color: var(--muted); }
+.vals .n { display: inline-block; text-align: right; }
+.vals .n.wide { min-width: 7ch; }
+.vals .n.num { min-width: 4ch; }
+
+.touch { display: none; }
+@media (pointer: coarse) {
+  .touch { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 4px 0; }
+}
+.touch button { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* direcional em cruz à esquerda */
+.dpad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); grid-template-areas: ". u ." "l . r" ". d ."; gap: 2px; }
+.dpad button { width: 58px; height: 58px; padding: 0; font-family: system-ui, sans-serif; font-size: 24px; }
+.dpad .u { grid-area: u; } .dpad .l { grid-area: l; } .dpad .r { grid-area: r; } .dpad .d { grid-area: d; }
+/* Start no centro */
+.touch .startb { justify-self: center; align-self: end; min-height: 36px; padding: 6px 14px; font-size: 10px; border-radius: 18px; }
+/* botões de ação à direita, em diagonal como um gamepad */
+.acts { display: grid; grid-template-columns: 70px 84px; grid-template-rows: 70px 84px; grid-template-areas: "dash ." ". flap"; gap: 0; }
+.acts button { border-radius: 50%; padding: 0; }
+.touch .dashb { grid-area: dash; width: 70px; height: 70px; font-size: 12px; align-self: end; }
+.touch .flap { grid-area: flap; width: 84px; height: 84px; font-size: 14px; background: var(--accent); border-color: #FF77A8; color: var(--ink); }
+.touch button.on { background: var(--accent-2); color: #000; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 4px; padding: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+h2 { font-family: var(--font-display); font-size: 10px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: center; }
+.keys dt { color: var(--muted); }
+.keys dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+kbd { font-family: var(--font-body); font-size: 20px; display: inline-block; min-width: 28px; text-align: center; padding: 0 7px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 3px; background: var(--bg); color: var(--ink); }
+.note { margin: 0; color: var(--muted); }
+.legend { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: center; }
+.legend i { display: block; width: 20px; height: 20px; border: 2px solid var(--bg); }
+.legend .rub { background: #FF77A8; box-shadow: inset 0 0 0 2px #7E2553; border: 0; }
+.legend .chn { background: #C2C3C7; box-shadow: inset 0 0 0 2px #5F574F; border: 0; }
+.legend .spk { background: #C2C3C7; box-shadow: inset 0 -4px 0 #5F574F; border: 0; }
+.legend .brk { background: #AB5236; border: 0; }
+.legend .pit { background: #FF004D; border: 2px solid #FFA300; }
+
+.tune { display: flex; flex-direction: column; gap: 12px; }
+.tune-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.tune-row output { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.tune-row input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+.tune-sep { border: 0; border-top: 2px dashed var(--line); margin: 2px 0; width: 100%; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.opts label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.opts input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+.seg[hidden], .card[hidden], .status[hidden] { display: none; }
+.seg { display: flex; align-items: center; gap: 8px; }
+.seg span { margin-right: 4px; }
+.seg button { padding: 8px 12px; min-width: 40px; }
+.seg button[aria-pressed="true"] { background: var(--accent-2); color: #000; border-color: var(--accent-2); }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+button { font-family: var(--font-display); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 4px; padding: 10px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent-2); }
+button:active { border-bottom-width: 2px; transform: translateY(2px); }
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+</style>
+
+<main class="wrap">
+  <section class="stage" aria-label="Área de jogo">
+    <canvas id="game" width="320" height="240" role="img" aria-label="Ratinho de 8 pixels com dois balões e uma agulha, voando entre plataformas, blocos de borracha e blocos de espinhos"></canvas>
+  </section>
+
+  <header class="top">
+    <h1>Ratmosphere</h1>
+  </header>
+
+  <div class="subrow"><p class="sub" id="sub">Modo tempo · 2 minutos · 2 ratinhos</p><span class="ver" id="ver">ver. alpha 0.134</span></div>
+  <div class="btns">
+    <button type="button" class="tgl" data-target="card-keys" data-name="comandos" aria-expanded="false" aria-controls="card-keys">Mostrar comandos</button>
+    <button type="button" class="tgl" data-target="card-tune" data-name="ajustes" aria-expanded="false" aria-controls="card-tune">Mostrar ajustes</button>
+  </div>
+
+  <div class="touch" id="touch">
+    <div class="dpad">
+      <button id="btn-up" class="u" aria-label="Para cima (dash para cima)">▲</button>
+      <button id="btn-left" class="l" aria-label="Mover para a esquerda">◀</button>
+      <button id="btn-right" class="r" aria-label="Mover para a direita">▶</button>
+      <button id="btn-down" class="d" aria-label="Para baixo">▼</button>
+    </div>
+    <button id="btn-start" class="startb">Start</button>
+    <div class="acts">
+      <button id="btn-dash" class="dashb">Dash</button>
+      <button id="btn-flap" class="flap">Bater</button>
+    </div>
+  </div>
+
+  <section class="grid">
+    <div class="card" id="card-keys" aria-labelledby="h-ctrl" hidden>
+      <h2 id="h-ctrl">Controles</h2>
+      <p class="hint" id="hint">Enter (ou Start) inicia e pausa. Espaço (ou toque em Bater) para voar. Estoure os balões dos bonecos com a agulha ou com os pés.</p>
+      <dl class="keys">
+        <dt>Mover</dt>
+        <dd><kbd>←</kbd><kbd>→</kbd> ou <kbd>A</kbd><kbd>D</kbd></dd>
+        <dt>Bater asas</dt>
+        <dd><kbd>Espaço</kbd><kbd>↑</kbd><kbd>W</kbd><kbd>Z</kbd></dd>
+        <dt>Dash</dt>
+        <dd><kbd>X</kbd> ou <kbd>K</kbd> + direção (← → ↓ ou ↑). Os laterais descem ~20°. Recarrega ao tocar o chão, a gosma ou uma parede, ou após 1,5 s</dd>
+        <dt>Iniciar / pausar</dt>
+        <dd><kbd>Enter</kbd> (controle: Start)</dd>
+        <dt>Estourar um balão</dt>
+        <dd><kbd>P</kbd></dd>
+        <dt>Recomeçar</dt>
+        <dd><kbd>R</kbd></dd>
+        <dt>Controle</dt>
+        <dd>direcional ou analógico + botão A · dash: botão X + direção</dd>
+      </dl>
+      <p class="note">A agulha aponta reto para a frente e os pés também estouram balões. Voe na altura dos balões de um boneco ou pouse em cima deles. Ao perder o primeiro balão, o ratinho pisca por 1,5 s e fica protegido. Sem os dois balões, ele cai e bate no chão.</p>
+      <ul class="legend">
+        <li><i class="brk"></i><span>Tijolo: sólido, só para apoiar</span></li>
+        <li><i class="rub"></i><span>Gosma: faz quicar e recarrega o dash</span></li>
+        <li><i class="chn"></i><span>Corrente (teto): empurra para baixo</span></li>
+        <li><i class="spk"></i><span>Espinhos: estouram balões</span></li>
+        <li><i class="pit"></i><span>Lava no buraco do chão: quem cair morre</span></li>
+      </ul>
+    </div>
+
+    <div class="card" id="card-tune" aria-labelledby="h-tune" hidden>
+      <h2 id="h-tune">Ajustes</h2>
+      <div class="vals" aria-live="off">
+    <span><b>Estado</b> <span class="n wide" id="v-state">No ar</span></span>
+    <span><b>Balões</b> <span class="n" id="v-bal">2</span></span>
+    <span><b>VX</b> <span class="n num" id="v-vx">+0</span></span>
+    <span><b>VY</b> <span class="n num" id="v-vy">+0</span></span>
+  </div>
+      <div class="tune" id="tune"></div>
+      <div class="opts">
+        <div class="seg" id="seg-mode" role="group" aria-label="Modo de jogo"><span>Modo</span>
+          <button type="button" data-mode="time" aria-pressed="true">Tempo</button><button type="button" data-mode="lives" aria-pressed="false">Vidas</button>
+        </div>
+        <div class="seg" id="seg-lives" role="group" aria-label="Número de vidas" hidden><span>Vidas</span>
+          <button type="button" data-lives="3" aria-pressed="true">3</button><button type="button" data-lives="5" aria-pressed="false">5</button><button type="button" data-lives="7" aria-pressed="false">7</button><button type="button" data-lives="9" aria-pressed="false">9</button>
+        </div>
+        <div class="seg" id="seg-time" role="group" aria-label="Tempo da partida"><span>Tempo</span>
+          <button type="button" data-min="1" aria-pressed="false">1 min</button><button type="button" data-min="2" aria-pressed="true">2 min</button><button type="button" data-min="3" aria-pressed="false">3 min</button><button type="button" data-min="5" aria-pressed="false">5 min</button>
+        </div>
+        <div class="seg" id="seg-bots" role="group" aria-label="Número de bots"><span>Bots</span>
+          <button type="button" data-bots="0" aria-pressed="false">0</button><button type="button" data-bots="1" aria-pressed="true">1</button><button type="button" data-bots="2" aria-pressed="false">2</button><button type="button" data-bots="3" aria-pressed="false">3</button>
+        </div>
+        <label for="opt-hitbox"><input type="checkbox" id="opt-hitbox"> Mostrar hitbox</label>
+        <label for="opt-sound"><input type="checkbox" id="opt-sound" checked> Som</label>
+      </div>
+      <div class="btns">
+        <button id="btn-defaults">Restaurar padrão</button>
+        <button id="btn-pop">Estourar balão</button>
+        <button id="btn-respawn">Recomeçar</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const W = 320, H = 224, STEP = 1 / 60;
+  /* Tela 4:3 como no PS2: campo de 320x224 centrado num quadro de 320x240 (faixas pretas de 8 px em cima e embaixo). */
+  const SCR_H = 240, OY = (SCR_H - H) / 2;
+
+  /* Paleta PICO-8 */
+  const PAL = ['#000000', '#1D2B53', '#7E2553', '#008751', '#AB5236', '#5F574F', '#C2C3C7', '#FFF1E8',
+               '#FF004D', '#FFA300', '#FFEC27', '#00E436', '#29ADFF', '#83769C', '#FF77A8', '#FFCCAA'];
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  const approach = function (v, t, d) { return v < t ? Math.min(v + d, t) : Math.max(v - d, t); };
+
+  /* <PURE> ---------- Sprite do ratinho (pixel art 16x10 enviada pelo usuário) ---------- */
+  /* A = pelo, B = detalhe claro (orelha/focinho), C = branco (olhos, rabo, agulha), D = preto */
+  const CW = 24, CH = 20, BX = 10, BY = 8;
+  const SPRITE = [
+    '................',
+    '...AAA..........',
+    '..ABBAAAA.......',
+    '..AABAAAAA......',
+    '..AAAACDACDA....',
+    '....ADBBBBB.....',
+    '....AADBBB......',
+    '....ADACCA.C....',
+    '.....AAAA.ACCCC.',
+    '.....A..A..AAAAC'
+  ];
+  const SPR_X = 8, SPR_Y = 6;                 /* posição do sprite dentro do quadro de 24x20 */
+  /* a asinha branca (esquerda do corpo): três poses */
+  const WING_POSE = {
+    mid:  [[0, 6], [1, 6], [2, 6], [1, 7], [2, 7], [2, 8]],
+    up:   [[0, 5], [1, 5], [2, 5], [1, 6], [2, 6], [2, 7]],
+    down: [[3, 7], [2, 8], [3, 8], [1, 9], [2, 9], [3, 9]]
+  };
+
+  function grid(w, h) { return Array.from({ length: h }, function () { return Array(w).fill('.'); }); }
+  function bodyLayer(legs, dead, blink, wing, bare) {
+    const L = grid(CW, CH), rows = SPRITE.map(function (r) { return r.split(''); });
+    if (legs === 1) { rows[9][5] = '.'; rows[9][8] = '.'; rows[9][6] = 'A'; rows[9][7] = 'A'; }
+    if (dead) { rows[4][6] = 'D'; rows[4][7] = 'A'; rows[4][9] = 'D'; rows[4][10] = 'A'; }
+    else if (blink) { rows[4][6] = 'D'; rows[4][7] = 'D'; rows[4][9] = 'D'; rows[4][10] = 'D'; }
+    if (bare) { for (let y = 7; y <= 9; y++) for (let x = 11; x <= 15; x++) rows[y][x] = '.'; }   /* sem agulha nem asa */
+    else (WING_POSE[wing] || WING_POSE.mid).forEach(function (c) { if (rows[c[1]][c[0]] === '.') rows[c[1]][c[0]] = 'C'; });
+    for (let y = 0; y < rows.length; y++) for (let x = 0; x < 16; x++) L[SPR_Y + y][SPR_X + x] = rows[y][x];
+    return L;
+  }
+  function composeFrame(wing, legs, dead, blink, bare) { return bodyLayer(legs, dead, blink, wing, bare); }
+  /* </PURE> */
+
+  /* cada jogador usa o mesmo sprite, só trocando as cores */
+  const LOOKS = [
+    { body: PAL[12], light: PAL[6],  wing: PAL[14] },
+    { body: PAL[14], light: PAL[15], wing: PAL[9] },
+    { body: PAL[9],  light: PAL[15], wing: PAL[10] },
+    { body: PAL[11], light: PAL[6],  wing: PAL[10] }
+  ];
+  const frameCache = new Map();
+  function getFrame(look, wing, legs, dead, blink, bare) {
+    const key = look + wing + legs + dead + blink + bare;
+    let cv = frameCache.get(key);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = CW; cv.height = CH;
+    const g = cv.getContext('2d'), grd = composeFrame(wing, legs, dead, blink, bare), lk = LOOKS[look];
+    const col = { A: lk.body, B: lk.light, C: PAL[7], D: PAL[0] };
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const ch = grd[y][x];
+      if (ch === '.') continue;
+      g.fillStyle = col[ch];
+      g.fillRect(x, y, 1, 1);
+    }
+    frameCache.set(key, cv);
+    return cv;
+  }
+
+  /* ---------- Balões: desenhados em qualquer tamanho, com contorno escuro e sombra ---------- */
+  const SHADE = { 8: 2, 9: 4, 10: 9, 11: 3, 12: 1, 13: 2, 14: 2 };
+  function balloonDims(k) {
+    const bw = Math.floor(7 * k), H = Math.round(8 * k), kn = Math.max(1, Math.round(k)), bh = H - kn;
+    const ov = Math.round(bw / 3);                 /* sobreposição de 1/3 da largura */
+    const span = 2 * bw - ov, lx = 4 - Math.floor(span / 2), rx = lx + bw - ov;
+    return { bw: bw, bh: bh, H: H, kn: kn, ov: ov, lx: lx, rx: rx };
+  }
+  const balCache = new Map();
+  function balloonSprite(ci, k) {
+    const key = ci + ':' + k;
+    let cv = balCache.get(key);
+    if (cv) return cv;
+    const d = balloonDims(k);
+    cv = document.createElement('canvas');
+    cv.width = d.bw; cv.height = d.H;
+    const g = cv.getContext('2d'), shade = PAL[SHADE[ci] || 5], base = PAL[ci];
+    const norm = function (x, y) { return [(x + 0.5 - d.bw / 2) / (d.bw / 2), (y + 0.5 - d.bh / 2) / (d.bh / 2)]; };
+    const inside = function (x, y) {
+      if (x < 0 || y < 0 || x >= d.bw || y >= d.bh) return false;
+      const n = norm(x, y), nx = n[0] / (1 - 0.14 * n[1]);   /* formato de ovo: mais estreito embaixo */
+      return Math.pow(Math.abs(nx), 2.3) + Math.pow(Math.abs(n[1]), 2.3) <= 1;
+    };
+    for (let y = 0; y < d.bh; y++) for (let x = 0; x < d.bw; x++) {
+      if (!inside(x, y)) continue;
+      const rim = !inside(x - 1, y);                          /* linha escura na borda esquerda separa os dois balões */
+      const n = norm(x, y);
+      let c = base;
+      if (rim || 0.6 * n[0] + 0.8 * n[1] > 0.66) c = shade;
+      else if (Math.pow(n[0] + 0.42, 2) + Math.pow(n[1] + 0.4, 2) < 0.06) c = PAL[7];
+      g.fillStyle = c; g.fillRect(x, y, 1, 1);
+    }
+    g.fillStyle = shade;
+    for (let j = 0; j < d.kn; j++) {
+      const hw = d.kn - 1 - j;
+      const l = d.bw % 2 ? (d.bw - 1) / 2 - hw : d.bw / 2 - 1 - hw, r = d.bw % 2 ? (d.bw - 1) / 2 + hw : d.bw / 2 + hw;
+      g.fillRect(l, d.bh + j, r - l + 1, 1);
+    }
+    balCache.set(key, cv);
+    return cv;
+  }
+
+  function linePts(x0, y0, x1, y1) {
+    const pts = [], dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      pts.push([x0, y0]);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+    return pts;
+  }
+
+  /* ---------- Fase (tiles de 8 px) ---------- */
+  /* Fase de 320 px: a fase original (256 px) fica no centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado. */
+  const solids = [
+    { x: -32, y: -24, w: 384, h: 24, t: 'wall' },
+    { x: -32, y: 208, w: 112, h: 16, t: 'brick', art: [0, 208, 80, 16] },
+    { x: 104, y: 208, w: 40, h: 16, t: 'brick', art: [104, 208, 40, 16] },
+    { x: 176, y: 208, w: 40, h: 16, t: 'brick', art: [176, 208, 40, 16] },
+    { x: 240, y: 208, w: 112, h: 16, t: 'brick', art: [240, 208, 80, 16] },
+    { x: 70, y: 160, w: 28, h: 8, t: 'brick' },
+    { x: 222, y: 160, w: 28, h: 8, t: 'brick' },
+    { x: 144, y: 112, w: 32, h: 8, t: 'brick' },
+    { x: 58, y: 72, w: 20, h: 8, t: 'brick' },
+    { x: 242, y: 72, w: 20, h: 8, t: 'brick' },
+    { x: 10, y: 112, w: 26, h: 8, t: 'brick' },
+    { x: 284, y: 112, w: 26, h: 8, t: 'brick' },
+    { x: 144, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 152, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 160, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 168, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 144, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 152, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 160, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 168, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 92, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 100, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 212, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 220, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+    { x: 96, y: 20, w: 8, h: 8, t: 'spike' },
+    { x: 220, y: 20, w: 8, h: 8, t: 'spike' }
+  ];
+
+  for (let x = 0; x < W; x += 8) solids.push({ x: x, y: 0, w: 8, h: 8, t: 'chain', flash: 0 });   /* teto de corrente */
+  const rubbers = solids.filter(function (s) { return s.t === 'rubber'; });
+  const chains = solids.filter(function (s) { return s.t === 'chain'; });
+  const rubKey = {};
+  rubbers.forEach(function (r) { rubKey[r.x + ',' + r.y] = true; });
+  const spikes = solids.filter(function (s) { return s.t === 'spike'; });
+  /* buracos no chão: quem cai neles morre (o buraco do meio é tapado pela borracha) */
+  const pits = [{ x: 80, y: 214, w: 24, h: 40 }, { x: 216, y: 214, w: 24, h: 40 }];
+
+  /* ruído determinístico por posição (a fase é pintada uma vez, então o visual não muda a cada quadro) */
+  function hh(x, y) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  /* pedra velha de castelo: tijolos acinzentados, rejunte escuro e musgo */
+  function drawBricks(g, x, y, w, h) {
+    g.fillStyle = PAL[5]; g.fillRect(x, y, w, h);
+    for (let yy = y, row = 0; yy < y + h; yy += 4, row++) {
+      const off = row % 2 ? 4 : 0;
+      for (let xx = x - 8 + off; xx < x + w; xx += 8) {           /* cada tijolo: tom próprio e luz no topo */
+        const x0 = Math.max(xx, x), x1 = Math.min(xx + 8, x + w), tone = hh(xx, yy);
+        if (tone < 0.22) { g.fillStyle = PAL[13]; g.fillRect(x0, yy, x1 - x0, 3); }
+        if (tone < 0.5) { g.fillStyle = PAL[6]; g.fillRect(x0, yy, x1 - x0, 1); }              /* luz no topo de alguns tijolos */
+        else if (tone > 0.75 && x1 - x0 > 3) { g.fillStyle = PAL[0]; g.fillRect(x0 + 2, yy + 1, 1, 1); }   /* furinho / desgaste */
+      }
+      g.fillStyle = PAL[0]; g.fillRect(x, yy + 3, w, 1);          /* rejunte */
+      for (let xx = x + off; xx < x + w; xx += 8) g.fillRect(xx, yy, 1, 3);
+    }
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {       /* musgo, mais denso perto do topo e nas juntas */
+      const top = Math.max(0, 1 - (yy - y) / 10), r = hh(xx * 7 + 3, yy * 13 + 5);
+      if (r < 0.025 + top * 0.09) { g.fillStyle = r < 0.01 + top * 0.03 ? PAL[11] : PAL[3]; g.fillRect(xx, yy, 1, 1); if (hh(xx, yy + 99) < 0.4 && xx + 1 < x + w) g.fillRect(xx + 1, yy, 1, 1); }
+    }
+  }
+  function drawGrass(g, x, y, w) {
+    g.fillStyle = PAL[11]; g.fillRect(x, y, w, 3);
+    g.fillStyle = PAL[3]; g.fillRect(x, y + 3, w, 1);
+    for (let xx = x; xx < x + w; xx++) {
+      const r = hh(xx, y * 3 + 1);
+      if (r < 0.22) { g.fillStyle = PAL[3]; g.fillRect(xx, y + 1 + (r < 0.1 ? 1 : 0), 1, 1); }   /* tufos mais escuros */
+      if (hh(xx, y + 57) < 0.35) {                                                               /* musgo pendurado sob a grama */
+        const len = 1 + Math.floor(hh(xx, y + 31) * 3);
+        for (let k = 0; k < len; k++) { g.fillStyle = k === len - 1 ? PAL[3] : PAL[11]; g.fillRect(xx, y + 4 + k, 1, 1); }
+      }
+    }
+    g.fillStyle = PAL[10];
+    for (let xx = x + 3; xx < x + w; xx += 11) g.fillRect(xx, y, 1, 1);
+  }
+  /* espinhos metálicos: placa de aço em cima e duas pontas viradas para baixo */
+  const SPIKE = ['77777777', '65666656', '55555555', '66755766', '66.55.66', '6......6', '7......7', '........'];   /* sprite do usuário (8x8) */
+  function drawSpike(g, x, y) {
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const v = SPIKE[r][c]; if (v === '.') continue;
+      g.fillStyle = PAL[+v]; g.fillRect(x + c, y + r, 1, 1);
+    }
+  }
+  /* gosma translúcida: tiles vizinhos se fundem, só as bordas expostas têm contorno */
+  function drawSlime(g, r, t) {
+    const x = r.x, y = r.y, fl = r.flash > 0;
+    const has = function (dx, dy) { return !!rubKey[(x + dx * 8) + ',' + (y + dy * 8)]; };
+    const T = !has(0, -1), B = !has(0, 1), L = !has(-1, 0), R = !has(1, 0);
+    const sq = fl ? 1 : 0;                                  /* ao ser atingida, achata */
+    const x0 = x + (L ? sq : 0), x1 = x + 8 - (R ? sq : 0), y0 = y + (T ? sq : 0), y1 = y + 8 - (B ? sq : 0);
+    g.globalAlpha = fl ? 0.8 : 0.58; g.fillStyle = fl ? PAL[15] : PAL[14];
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.globalAlpha = 0.5; g.fillStyle = PAL[2];            /* miolo mais escuro embaixo (profundidade) */
+    g.fillRect(x0 + (L ? 1 : 0), y1 - 3, x1 - x0 - (L ? 1 : 0) - (R ? 1 : 0), B ? 3 : 3);
+    g.globalAlpha = 0.9; g.fillStyle = PAL[14];           /* contorno só nas bordas expostas */
+    if (T) g.fillRect(x0 + (L ? 1 : 0), y0, x1 - x0 - (L ? 1 : 0) - (R ? 1 : 0), 1);
+    if (B) g.fillRect(x0 + (L ? 1 : 0), y1 - 1, x1 - x0 - (L ? 1 : 0) - (R ? 1 : 0), 1);
+    if (L) g.fillRect(x0, y0 + (T ? 1 : 0), 1, y1 - y0 - (T ? 1 : 0) - (B ? 1 : 0));
+    if (R) g.fillRect(x1 - 1, y0 + (T ? 1 : 0), 1, y1 - y0 - (T ? 1 : 0) - (B ? 1 : 0));
+    g.globalAlpha = 0.95; g.fillStyle = PAL[7];           /* brilho */
+    if (T) { g.fillRect(x0 + 1 + (L ? 1 : 0), y0 + 1, 2, 1); g.fillRect(x0 + 1 + (L ? 1 : 0), y0 + 2, 1, 1); }
+    g.globalAlpha = 0.55;                                   /* bolhinhas que sobem devagar */
+    const ph = ((t * 0.5 + (x * 7 + y * 3) * 0.13) % 1);
+    g.fillRect(x + 3 + ((x / 8 + y / 8) % 3), y + 6 - Math.floor(ph * 5), 1, 1);
+    g.globalAlpha = 1;
+  }
+  const CHAIN = ['................', '................', '7777766666......', '55......55......', '66......66777777', '55......55555555', '................', '5555555555......'];   /* sprite do usuário: 2 tiles de 8x8 (esq. e dir.) alternados */
+  function drawChain(g, c) {
+    const off = (c.x / 8) % 2 ? 8 : 0, u = c.hit ? (clock - c.hit.t0) / 0.32 : -1;
+    const dy = u >= 0 && u < 1 ? Math.round(c.hit.amp * Math.sin(Math.PI * u)) : 0;
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
+      const v = CHAIN[r][off + k]; if (v === '.') continue;
+      g.fillStyle = PAL[+v]; g.fillRect(c.x + k, c.y + r + dy, 1, 1);
+    }
+  }
+
+  function drawLava(g, t) {
+    pits.forEach(function (q) {
+      const x0 = q.x, y0 = 216, w = q.w, h = H - 216;
+      g.fillStyle = PAL[8]; g.fillRect(x0, y0 + 3, w, h - 3);
+      g.fillStyle = PAL[9];
+      for (let y = y0 + 7; y < H; y += 6) for (let x = x0 + ((y / 6) % 2 ? 2 : 6); x < x0 + w - 2; x += 8) g.fillRect(x, y, 3, 1);
+      for (let x = x0; x < x0 + w; x++) {                        /* superfície quase parada: só um leve balanço */
+        const wv = Math.round(Math.sin(t * 1.4 + x * 0.3) * 0.62);
+        g.fillStyle = PAL[9]; g.fillRect(x, y0 + 2 + wv, 1, 2);
+        g.fillStyle = PAL[10]; g.fillRect(x, y0 + 1 + wv, 1, 1);
+      }
+      for (let sl = 0; sl < 2; sl++) {                           /* bolhas ocasionais: sobem, estufam a superfície e estouram */
+        const per = 2.6 + sl * 1.1, st = t + q.x * 0.37 + sl * 1.7, k = Math.floor(st / per), f = st - k * per;
+        if (hh(k + sl * 31, q.x) > 0.6) continue;
+        const bx = x0 + 3 + Math.floor(hh(k, q.x + sl) * (w - 7)), RISE = 1.0;
+        if (f < RISE) {
+          const by = Math.round(y0 + 18 - (f / RISE) * 15);
+          g.fillStyle = PAL[9]; g.fillRect(bx, by, 3, 3);
+          g.fillStyle = PAL[10]; g.fillRect(bx, by, 1, 1);
+          g.fillStyle = PAL[8]; g.fillRect(bx + 1, by + 1, 1, 1);
+        } else if (f < RISE + 0.14) {
+          g.fillStyle = PAL[10]; g.fillRect(bx - 1, y0 + 1, 5, 1); g.fillRect(bx, y0, 3, 1);
+        } else if (f < RISE + 0.3) {
+          const d = (f - RISE - 0.14) / 0.16;
+          g.fillStyle = PAL[10];
+          g.fillRect(bx - 1 - Math.round(d * 2), y0 - Math.round(d * 3), 1, 1); g.fillRect(bx + 3 + Math.round(d * 2), y0 - Math.round(d * 3), 1, 1);
+          g.fillRect(bx + 1, y0 - 1 - Math.round(d * 4), 1, 1);
+        }
+      }
+    });
+  }
+
+  const bg = document.createElement('canvas');
+  bg.width = W; bg.height = H;
+  (function paintBackground() {
+    const b = bg.getContext('2d');
+    b.fillStyle = PAL[0]; b.fillRect(0, 0, W, H);
+    solids.forEach(function (s) {
+      if (s.t === 'brick') {
+        const a = s.art || [s.x, s.y, s.w, s.h];
+        drawBricks(b, a[0], a[1] + 4, a[2], a[3] - 4);
+        drawGrass(b, a[0], a[1], a[2]);
+      } else if (s.t === 'spike') {
+        drawSpike(b, s.x, s.y);
+      }
+    });
+  })();
+
+  /* ---------- Física (valores em px/s, ajustados para o ratinho de 8 px) ---------- */
+  const DEFAULTS = { gravity: 285, flap: 112, airAccel: 165, maxAirSpeed: 75, airDrag: 34, balloon: 1, rope: 2, chainSlap: 1, chainCool: 2 };
+  const P = Object.assign({}, DEFAULTS);
+  const GROUND_ACCEL = 600, GROUND_FRICTION = 640;
+  const walkSpeed = function () { return 1.5 * P.maxAirSpeed; };   /* no chão: 1,5x a velocidade máxima no ar */
+  const MAX_RISE = 158, FLAP_PUSH = 16;
+  const FLAP_ANIM = 0.24, FLAP_CD = 0.09;
+  const DASH_SPEED = 192, DASH_TIME = 0.13, DASH_TIME_V = 0.26, DASH_TIME_U = 0.13, INERTIA_DECAY = 110, DASH_RELOAD = 1.5, DASH_CD = 0.35, DASH_ANG = 20 * Math.PI / 180, DASH_WINDOW = 0.25;
+  const GRACE = 1.5;                        /* proteção (piscando) depois de perder o 1º balão */
+  const ANCH = 1;                           /* linha do topo da cabeça no sprite */
+  const ropeLen = function () { return P.rope; };
+  const sep = function (s) { return Math.ceil(3.5 * s); };
+  const opts = { hitbox: false, sound: true, bots: 1, minutes: 2, mode: 'time', lives: 3 };
+  const LIVES = [3, 5, 7, 9];                 /* vidas por ratinho no modo vidas */
+  const TIMES = [1, 2, 3, 5];                 /* durações possíveis da partida (min) */
+
+  function mkMouse(o) {
+    return Object.assign({
+      x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: false, flapT: 0, flapCd: 0, walkT: 0,
+      state: 'alive', downT: 0, blink: 0, stabCd: 0, balloons: [true, true], look: 0, bc: 8,
+      dashReload: 0, lives: 3, out: false, score: 0, lastAtk: null, lastAtkT: 0, cen: 0, dashU: false, dashT: 0, dashUsed: false, bumpCd: 0, dashFlash: 0, dashV: false, dashCd: 0, dashDir: 1, attack: false, ai: null, ctl: null, spawn: { x: 0, y: 0 }, ba: { c: { l: 0, d: 0 }, p: { l: 0, d: 0 } }
+    }, o);
+  }
+  const player = mkMouse({ look: 0, bc: 8, attack: true, spawn: { x: 124, y: 104 }, ai: { t: 0.2, dir: 0, tgt: 130 } });
+  const active = function () { return mice.slice(0, opts.bots + 1); };               /* ratinhos em jogo (slots 0..N-1) */
+  const humans = function () { return active().filter(function (m) { return m.ctl; }); };
+  const dummies = [
+    mkMouse({ look: 1, bc: 12, attack: true, facing: -1, spawn: { x: 52, y: 100 }, ai: { t: 0, dir: 0, tgt: 130 } }),
+    mkMouse({ look: 2, bc: 14, attack: true, facing: 1,  spawn: { x: 196, y: 100 }, ai: { t: 0.8, dir: 0, tgt: 135 } }),
+    mkMouse({ look: 3, bc: 10, attack: true, facing: -1, spawn: { x: 124, y: 60 }, ai: { t: 0.4, dir: 0, tgt: 120 } })
+  ];
+  const mice = [player].concat(dummies);                    /* slot = cor: azul, rosa, laranja, verde */
+  const fx = [];
+  let shake = 0, clock = 0;
+  let simT = 0, matchT = 120, results = [];
+  const popups = [];
+  let phase = 'title', overT = 0, overMsg = '', overTitle = '', menuRow = 0;   /* title | play | paused | over */   /* title | play | over */
+  const debris = [];                                /* agulha e asa soltas no nocaute */
+
+  /* pontos de nascimento: as 7 plataformas flutuantes */
+  const SPAWNS = solids.filter(function (s) { return s.t === 'brick' && s.y < 200; }).map(function (s) { return { x: s.x + s.w / 2 - 4, y: s.y - 8 }; });
+  function pickSpawn(m) {
+    const h = m.spawnHist || (m.spawnHist = []);
+    let ok = SPAWNS.map(function (_, i) { return i; }).filter(function (i) { return !(h.length >= 2 && h[0] === i && h[1] === i); });   /* no máx. 2 vezes seguidas no mesmo ponto */
+    const free = ok.filter(function (i) {                       /* prefere pontos sem ninguém em cima */
+      return !mice.some(function (o) { return o !== m && o.state === 'alive' && Math.abs(o.x - SPAWNS[i].x) < 24 && Math.abs(o.y - SPAWNS[i].y) < 24; });
+    });
+    if (free.length) ok = free;
+    const i = ok[Math.floor(Math.random() * ok.length)];
+    h.unshift(i); if (h.length > 2) h.length = 2;
+    return SPAWNS[i];
+  }
+  function respawn(m) {
+    if (m.out) { m.state = 'out'; m.balloons = [false, false]; return; }
+    m.chainHeat = 0;
+    const sp = pickSpawn(m);
+    m.x = sp.x; m.y = sp.y; m.vx = 0; m.vy = 0; m.facing = sp.x < W / 2 - 4 ? 1 : -1;
+    m.state = 'alive'; m.balloons = [true, true]; m.cen = 0;
+    m.grounded = false; m.flapT = 0; m.flapCd = 0; m.stabCd = 0; m.downT = 0;
+    m.blink = 1.2;
+    m.ba = { c: { l: 0, d: 0 }, p: { l: 0, d: 0 } };
+  }
+  function resetAll() {
+    fx.length = 0; debris.length = 0; popups.length = 0; matchT = opts.minutes * 60; simT = 0;
+    mice.forEach(function (m) { m.state = 'gone'; });          /* ninguém ocupa nenhum ponto ao sortear */
+    mice.forEach(function (m) { m.score = 0; m.lives = opts.lives; m.out = false; m.lastAtk = null; respawn(m); });
+    if (phase === 'over') phase = 'play';
+  }
+  resetAll();
+
+  /* x do balão i em relação ao personagem; o último balão desliza para o centro */
+  function balX(m, d, i) {
+    const base = i ? d.rx : d.lx, ctr = 4 - Math.floor(d.bw / 2);
+    return Math.round(base + (ctr - base) * m.cen);
+  }
+  function rectsFor(m, scenery) {
+    const r = [{ k: 'body', ox: 1, oy: 1, w: 6, h: 7 }];
+    if (m.state === 'alive') {
+      const d = balloonDims(P.balloon);
+      for (let i = 0; i < 2; i++) if (m.balloons[i]) {
+        const q = { k: 'bal', i: i, ox: balX(m, d, i) + 1, oy: ANCH - ropeLen() - d.H, w: d.bw - 2, h: d.bh };
+        if (scenery) { q.ox += q.w / 4; q.oy += q.h / 4; q.w /= 2; q.h /= 2; }   /* colisão com o cenário: 50% menor que a do ataque */
+        r.push(q);
+      }
+    }
+    return r;
+  }
+  function overlaps(m, r, sd, pad) {
+    return m.x + r.ox - pad < sd.x + sd.w && m.x + r.ox + r.w + pad > sd.x &&
+           m.y + r.oy - pad < sd.y + sd.h && m.y + r.oy + r.h + pad > sd.y;
+  }
+
+  /* ---------- Som ---------- */
+  let actx = null;
+  const MASTER = 1.5;                                  /* volume geral: +50% (igual ao PS2, AUDIO_MASTER) */
+  function audio() {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      const mg = actx.createGain(); mg.gain.value = MASTER; mg.connect(actx.destination); actx.out = mg;
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function blip(f0, f1, d, type, vol) {
+    if (!opts.sound) return;
+    try {
+      const a = audio(), t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + d);
+      g.gain.setValueAtTime(vol || 0.04, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(a.out);
+      o.start(t); o.stop(t + d);
+    } catch (e) { /* sem áudio */ }
+  }
+  function noise(d, vol) {
+    if (!opts.sound) return;
+    try {
+      const a = audio(), len = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, len, a.sampleRate), data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = buf; g.gain.value = vol;
+      src.connect(g); g.connect(a.out); src.start();
+    } catch (e) { /* sem áudio */ }
+  }
+  /* amostra do estouro de balão (btd-bloon-pop.mp3): 0,14 s a 11 kHz, 5 bits (valores 0–31), em base64 */
+  const POP_B64 = "EBAQEA8PEA8PEA8RDw8QEQ8OEA8PDxANDxAOEQ8PDw8RDhIOFBQMCREJEhATFg8fGAocEhEZEhIbBAULDwgIBgMDBBIaExYTFRQNDxADDAoJBQUMCgsHBwcHBAkOERAQDg8VDhELDgwLDA0NDhIRERMTERUQDxQQDw8SEBEUDA4NCwsMDAwNCQ4PDg4PERASEBAPDhEQERERExMSEBIUExIRExMTERESERAODxAOEBANDA8ODw8REBISExMSExMVExITERMPDhAQDg4RERIREBESFBAQDg4ODQ0NDw0NDQ8QEBEPDxMUFBUTDhAPDQ0ODg0MDA4SEA0OEBAQDwwKDQ0MCw0ODQ4PEBETFRQSERQUEhETEQ8QEREREREQEBAQDgwMDA4NCwsNDg0PDxITERETEhASEA0NDg4ODg4ODg8QEA8QEREQDxAQEhEPEBISEBAQEBAQEREPEBAPEBAPDQwODg0NDg8PEBETExIREQ8ODQ8QDxAQDw0QEBAPDw8ODw4ODw8QEA8PDg8QEBAQEA4ODg8PDg8REA8QERESEQ8PEBAPDhAQEBAQERERDw8QEBAODw4PDxAQEA8QEBAQDw4ODw4ODg4PDw8QEhIREBAPEBAPDg4NDg4NDRAPEBERERESERAQEREREA8QDw4PDg4ODw4MDA4ODw8PDxAREBERERAQEA8QERESEREREBEQDw8PDw4PDw4ODg4ODQ4PDw8QEREREhMSEhMSEQ4NDQ0NDQ4ODg8QEBAQEA8QDw4ODg8ODg8QEBAPEBESEhEREhEPEBEQDw8PDw8NDg8PDw4ODw4ODg4PEBAQEREREA8QEA8PDw8ODw8PDw8PEBARERIQDxAQEA8PDw8PDw4PDw8QEBEQEBAREA8REA8QEBEQEBEREhEQERIQDw4NDQ0NDQ8ODxAQEBAQEBAQEBEQEBEPEBAQEBAPDxAQEA8QEA8PDg8PDg4PEBAQEREREREREBAQDw8ODg4ODg4ODg4ODw8PEBAQEBERERARERAPEBAPDw8RERAQERAPDg8ODg4ODg4ODg8PDw8PEBAQEBEQEBERERAREREQEBAQEBAQDw8PDw8QEA8PDw8QEA8PDg8PDw8PDw8QEBAQERERERAQEBAQDw8PDw8PDxAQDw8QDw8PDw8PDw8PDw8PDw8PDw8ODxAQDw8PDxAQEBAPDw8PDw8PDw8PDw8QEBAQEBAQEBAQDw8PDw8ODxAPDw8QEBAQEBAQEA8PDxAQEA8QEBAQEBAQEBAQEA8PEA8PDw8QEA8PEBAQEBAQEBAQEBAQEBAQEBAQEA8QEA8QDxAQDw8PDw8PDw8PEBAQEBAQEA8QDw8PDw8QEA8QEBAQEBAQDw8QDw8PDw8PDxAPDw8PEA8QEBAPDxAQEBAPDxAPDxAPDxAPDw8PEBAPDxAPEA8PEBAPDxAPDw8PEBAPEA8PEBAPDw8PEBAPDxAQDw8QEA8PEBAPDw8QEA8PEBAQDw8QEBAQDw8QEBAPDw8QEBAPDxAQEBAQEA8QDxAPDxAQEBAQEA8PEBAQEBAPEA8QDxAQDxAQEBAQDw8PEBAPDxAQEA8QDw8QEBAQEBAQEBAQEBAQDw8PEBAQEBAQEBAQEBAPEBAQEA8PDxAQDw8PEBAPDw8QDw8PDw8QEBAQEA8QEBAPEBAPDxAQDw8PDxAPDxAQEBAPEBAPDw8PDw8PDw8QEBAQEBAPDxAQDw8PEBAPEA8PEBAQEBAQEBAPDxAQEA8PDw8QEBAPEBAQDw8PEBAQDxAQEBAQDxAQEBAQEBAQDw8QEBAQEBAPEBAQEA8PEBAPDxAQEBAPEBAPEBAQDw8QEBAQEBAQDw8QEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBA=";
+  let popBuf = null;
+  function playPop(vol) {
+    if (!opts.sound) return;
+    try {
+      const a = audio();
+      if (!popBuf) {
+        const bin = atob(POP_B64);
+        popBuf = a.createBuffer(1, bin.length, 11025);
+        const ch = popBuf.getChannelData(0);
+        for (let i = 0; i < bin.length; i++) ch[i] = (bin.charCodeAt(i) / 31 - 0.5) * 2;
+      }
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = popBuf; g.gain.value = vol;
+      src.playbackRate.value = 1;
+      src.connect(g); g.connect(a.out); src.start();
+    } catch (e) { /* sem áudio */ }
+  }
+  /* amostra da corrente (steel-chain-dragged): 0,38 s (parte do meio, notas agudas) a 22 kHz, 5 bits (valores 0–31), em base64 */
+  const CH_B64 = "EBAPEA8PDxAQEBAPDxAREA8PDw8QDw8PEQ8PDxEQDxAPEA8RDhAQEA8QEQ8PDw8QDxESEhAODw8SDhINDw8UERISDg0NFQ0QDBUPExEPDw4VDxIMEhEUEg8QDRMQDg0WFA0QDRITFhALDwwWEBUPDxANGA4QBRYZEhALFQ4bDw8NEBYQEw4XFBYUDhAQFQ8OEhUWChMQFxISEg4WDhUOGBAPEhETDxUSFBENEgwPERATERUHEw8TEhQTDxcKDwwVFBINDxMOEA8QFBIPDRIQEhMNFAwSCxMPEBELEAwZDw8ODxEMFAoTDxAKCRYREgUPCxIRDQ4LFA0UChAQDQ8MEQcXEhIMDBEIEgsWBw8QERMMEAoUCxQODw8SEAkRExAKDhIPEwsLEBQSBw4KFgsSEBAQDhQMDgcRExAPDg4PDxMLEQcRDxUQCRIMGQUSCRYMDhMLFAkUAxMVDQ8KFAQUDxUQBBQHGggTBRQWCxQDFggXCxEKCxYMDwYUEBERDxEKFAsSEw0ODhQJEgoSFBIQDA8NFBINDA0TDw8PDhILEA8XDhAMEBAOEQ4TDhALFhAOCxMVEgwKERcXDQkNEhIUDg4LFRgUCg0VFBMQEQ8SEQ4PEBMSEhAREBMVDhIRExIUCgoVFBUPDwwUGRARDxMOEhMPFgoYDxIIFRQLFQ0aCRQMGxMMEAwWDBcPFhAKEAwWChIPERQLFQsZBxEMDRMNFAoYCRQREA4OFAcOEBENEBIMEQ4SEgYQERgKEwwSEgsSCxoNEAYUFA4SDREKFhAMDRASDBEPDQ0PEgoODxMQDxQMCwcTEBILCRASEgoTERENCgsODgwQEg4PCxISDA8QEQcSDRQLDhMPEAkTDBMKDxALEBEVCQ4NDxIOEAoTDxILChQPDQcWERILERMJCwwVERAKDRESEQ0NEQ4SCxAODwwSEw0RCxAPEQwPEQ8SDgoOExUIDw4XDQ0SDxYKFAgXCxMODhIMFAsZCg4MERESGAoOEBMRCg4MFxETDQwSDRcMEwsQDxUUCA8LFhQRCwwWExQOEhEQEQwaEAkIGRcOEQ8UDBMODw8RDw0SFBQPDREPEQ4NEBITChMREwwTDQsREA4LFQ8RDQ8PExQPDBATDA4REA4RDxIRDQsQERAODREPERMPCxEUEhAMExQNERMIChgUDg4PERIRDBINDxEUCw4TEBEQEAoSERMMDg8VDw4QFA8JEBITCBETEwgWEgwLEBQQEgwTDRMREw0PEA8SEQ8NEBAPEBAOEBAUERMREA4UEAgPExEOExENChMVEAoSFhALDxYPEQ4SDhIMDBYUFAcSDhcMCw0PEAcUEhQIExQKChIVCgYPEhQOEAkPEQgPDBMLEgwSEBASBAsPEw4MDwwSDhAJDBgKDgoXCxAKDhgLEAkTDBUTCg4IFRATDAoPCRoJEggTEBISBhYNFwkPBxAUExAJDxAODQwPDxEQDRcNEAkWDQwNDQ4LFwsODxAMCxQNDAwVFgsPChQNFQwLDgsVDRQHFQ8SCw0TChEPFAgUDw8SEA4OFAsTEBINDxQODggUDxQPDQ0OGQgOCBMOFRAGEQ4bBxALFBAPFAwUDhUNEBEMEA0QFBUSChcNEgwVEggPCx0MGA0UDhAVCRQJFRETCg0UCxMMEQ4KDw0UCxUNDAwOFAkVCxIPFQ0LFRAPCxcTDgwREg4MEg4NDhUPEhQMEg4VDBUQFBIOEgkUEBkNDg4SGA8SCBYSEgkNFQ8PChcODgoUEg8OCw4PFgoKCBIOEA0ODQ0UEA0IDw4PDw8SDA0OEw8MDxAWChESFwwMDxAVDBMNFg4UDQ4PExMOEA8UERIQFBIQCA8RFA8SDA0QERMOEQwODRQTEQ4MDxAQDgoSExEGDRMXEQkODBYKDgcQDhEOChMQFAoNChMRDg4PEQsQExEKCxASEQ8LCg4TDQoOEBEOEQ4PDhASDg8IEA8VDw0NDRIQFggNDhIQDRENFQ0OCA8RDxUPEQUQERQNDBALEgsTEhQOEBMOEg0QCw8UERAKExEUDQ4PDBIOEw0VDxAPDhIPEgoOEREOCxERFREKCg8YCgoJGBgMBwsWDRIJCwwREw8PBg8SEwwIEA8VDQ8KDBAREggPDRIPDw4OEgwQERERDw8NERAPEBEVDw4MExQNDQwRDxQQERMMDwwSDg8NEBYSEAsTEQ4MCRITEg0TFQ4SCBQMFA8TEg8VBhQMGw0VDg8QEhgMEgwVDxINEBQWFA4MDRMZEw8MEhISEg8PDhgPEg4WERQSDg4MFBIYDA8PFRYSDgoSEBEQEhUREA0TEREPDhIOEQ4QEREMCxcPDQ8RDgoRDhcOEQwOEg0TDhUIFBEQDQ4UDRMNFQ0QDw8PDhIQEhMTEwsMEBcSCg4RFQwPDg8PFBMNDxEREAsNDxIODhQODggXERQMDgwNEwwSDRcMDgkPEQ4ODBMQEQ4PEhAQDA8SFRAKERASDhMNEA8QDhATEQ0LEhIRDBEOEw4RDRMPEA0MDg0UEBAKEA8UDw0OEg8NDRMTDw0RDw0QDhIPFA4TChIREgoOEg8QDxQMFA4PChAOEhAREg0NEBQPDwsRExEJDQ8UEQwNERIPDgsOEhEPDQ8OEhAODxASCg8MFAwOCxMTDA0OFQsPChAPEA4OEw8RDRESDw0MEA0TDxASEBEMDwoSDxIODRAREwoQDhANEBANEQ4OChIQDA0SFQ0ODhMNDxARDBIQDQoPExERDBIKEQwWDhAODxAMFA0TCxMPDw8QEQwUEA4OERMJDgwVEBIPChENFAkTEBMMDxMLDwwQCxIPEBIQDwoPEhIODxMPDhERDQ0SERENDBEUEw0QDg0PExEJEhUYDg0ODxIRFQsQERUODBAPFA8UDBAOExENDwsSDhUPEQsOEQ4ODBQREw4QEg8PDhMMDw8QDQ4UDRAOFQsQEBIPDhEQEw4UDhILEg4TDxEPExALDxMXEBAMEw4VEA8HExcUBxAZFAcLFQ8PDBYMFA4VCA8QFQ4LEA8UDBIKEw4UCg8LEA4UEw8LCxYPEQoXERYMDw8SEBAVEQ8OEREPExINDRIUCxQNEQwaEg4LEBgMDgwXDBQVEwsKFBcTCQ0VEhETFA0OFxMOBxUUFA0REg8SERINDxISEgwPDxAQDBEOFwwQDBMSDw4LFQwSDRMLDhEQEQ0RDg8QEhANFBEOCxEUEREQEgsPDxQREQgPFhQMCxISFwsNDRYRDwwMFRAQCxEQEhYMDgYRDhQREBQMEwkWDBAKDhANFg4SCxIREBANEQ0QEAwODhoPEAoTERMTBwsOGhAPChAQEBQVCAkQGQ8MDBIXDxIJEQ4ZDgsKDxcQDQgSEg4PEBMMDhIQDwsVCg8MFBAPDQkYFRMGCg4QEhIUCw8XEQ4IEw4SDQ0NDRUMEw0PDBQVCgoKFRINDgwSDRYPEAsOFAoRDBMKEw4NDRIXDgwNEQ4REgsJExkUCAsOFRAMDBEUDg0PFA4NEg4OFRINChEOEgoPFBAPCRMMFQwNDRIUChIKEw4PCxAUCA8MFREOCwsSDRIKDhISEwwQCxQNDQwLEg8TCg8OERAQDAgNERESDA0REAsOFQ0PCRIPEg4ODwoREhULDBESEwwOEhMOChMOFQ0RDxIRCxENEgYPERQQDhIPEA0NDgsTDxIQDw4OFggSChUOEw4LFA0YChILFQ4PFA8QDhkPDA4SEw0REBYQDBAPEg4SCxIQEBMUDgoTExEMEA8SEhENEBEPEBMQDBASEg4REg4MEhMMDRUUDw4TERIODgsQFRIPDxMQEg0MDxUQDw4QExMMDRMSEQ0QDxQODQ0REg4QDRIQEQ8ODQ4SDREQDw8SEQ0PDhEKDxEQDhEPDg8QDw4MDhEPEAsRDhELEA8QDQsTERIKDg4UDg0PDRISDg0RDg8TDw8PDw4MExQQCBISEA4OEQ4SEREMFhQNDREQEBANDw8UEQ8NEw4RExENDBEPEwoRDhQSEQwIEhAWDA4KFBYPDQoTEBUODw4QEwsRDhYQEA4PEQsTDhEKDxMTEA0WDw4MEBIPDg0WEQ4NDhMPEBAWCwkREhMQEAoTFQ8NBxASFhAKDBAZDREMEA4SFQwPDBgPDw0ODQoXEBAMDhAOEAgSDBUQDxINEQsVCRINDQ8QEQoVEA4MEhIMDQ4TEg0RCxENFw8MDA4TDBcLEgwUDw4QCxANFg4LChMUDA4KDxYRDAgPDRcODA4OERENAxsVBw0XCQoWDAwREhEHBxcYBwsUEBEREQsODhIREA0MDxMTDQsRDxARDw4SEg4PCRcUDgkTDhASCxAQEg0VDRASFRAJDQ8RERMTDhENFQwMDhERDRUPGAsSDhUODRQQEAwWERELDhASDhAOEA4SDhAODRALEQ8UChEOEBIPDg0RDQ0REBEKERAPDxEUBhMNFQsQDw0UDBgGEw0UDhARCRQKEgsRDxMRDhQNDBEPDQsTEA8RDxQMEwYSEBIWDQwIGAwQDxMSBhIOFw8QDQgbDRMFHA4NEggYCBgLGwIPEQgaDxYFEwwXDwcYDxUEEA8SExEWAxEQGAgLEBAUDhEIEhEQChEREQ4QDREQDxMQEQsXChEQEg4SFAoTDBYPDgwWFQcPERYNEBAQEw0TChAOExEOEA0XCg0NGRMQEQkKDhoNDwwSDQsPEw8NFgwLDxQOExIODxEQDhMQEg8SDRASExEMEw4REBkODQ8SEwsQDhoQEgsQExQQChIMEhATDxMPDBITEw4PDw8SFBINEg8OEBETDg0MFw8QDxMNEhYPCQoYEhEIDw0REREQDBIPFA0PDgsMEBcQDQwSEAwQDhUQEQ0KDBQXDg0MEREQFA4JERQQDRQLDw8XDwsPDhMQFQcSExENCwwQFhAUEwkOEQ8OEhIMEg4VCxEQEA8PFwwOChUPDxISEgwRDxIWDw0MFxEMDxIWCRYNEwoOExISCBgLFQ4RCQwTEREKExERDhASDg0PEBAOFg4RDAsPFxgNDwgPDxgUCwkOEhgUCAoYEREQCQ8UFQwSDBQTDgsPEwwSEBISEQwHEA8PDBEUDxAMDgwTDA4QDxAQDhETDgoLDxMQCRMPEA8UDxELCxMTEg4QCxEQEA0QDhQSEAgPEhMPDg8OFQ0PDhMLEBASDhAMDg8RDg8SDBANFQsSBA8TEwwTFQcSDRAJDgoUEhISCwkPDA4TEBIOCA8ZDRIRCAwVDQkQExAQDhcMDxEUCQsRDBgMEwYXEBQQEBAIEwgTEBQOEREPFRASEA0SEBcNEwwREBEWDBEMGw8PDhkUCxANExISERMTCxMOERAQEBAVDRMLFhESCQ0OExQPEQ4SExMKDw8RCxQQEwoUDQ8SFgwLEQgSERUIFQwSCxIOExASEAwODBEMFg8UCBQNEAcRExAQChINGA8QCBAUDwsNEw4OEQ0QDhULDRARDgkWDREJFBMSCwkVCw8SEggQFQoRDg4QEBEMEQoRChIYDA0KEgsTCwoSEhcHEA4SDg0NBxoPEwkQEA0QCxQNFAcMFBYSCwoQFw4JEQ4UEwsODRMMEwoTEA0TChENEwoOEhMRAxQQEAoOFg8VCBQGExIQEw8UBRgNEg0RDg0TDBIOExMNDhEXEA4NEBUKEA8REBQPDhUODQ4RFg8KDBYREBILEQ8aCgwOFBERFQgTDRMMDQ8SFA8QCBQTDA8REg0SEBMODBEMDxASERAQCw0NExIPDg0VDg0NFBEPDwkPERENDhEOEg0RDRARDBEOFg4SCBISDg0OEwsTDRIOFAoKFBUODA4OFBENDRATEgkOExAMExEPEA8MEREODRIQExINDgwRDhMJEhAUDwwNEBQOEw4UEA8PEhAREAsRGBANDxMPDhASEQ8TDBAPFBEQDREQDhEQDxQUDAwRFA0OERMQEQ8PExAPDg8SDxANEQ4UEA0PDhUNFA0PBxAVEQ8OFwoOEQ8NDRMQEQ0SEQsTDhMLERAQDQ4YDA8NFBAODg4VDREQDA8SEgsUDBESDRANEw4VDQ8PERILFBAPCxIRDRAOEA0UFA4ODA4MEhQQEQ0PCxINDBMPEg0VDRMMCxAMEA8ZDxEODw8KDw8SEBAOCxMOFAsNDRESDBELFA8TCw8QEQ4MDhERERAPDw8RDg8JFQ4QDhELEhEMEA8QDhIODw4UEQ8IDxEVCw4NFBMNEBERDBMLEQ0UERANFRMKDhMVDg8NEhASEA8MERUPDAwQEhIQDxEPFA8QDxARDg4OFRAXDQsOFA4NEg8TEREMDwwQExANDBETEQ8QEAsREw4LDxMQDwsRERMMDQ4SEA8SEQwMERESDg4OEQ4TDhANEA4SEQwPDxQNEg0SDxIRCw8SEg0QDQwWEg8JEBASEg4PBxQNEwwSDBATDhAKEQoTEA4JDRIQEQ4ODQ0QCxANEBARDwsQDREJDw8UDQ0MEA8ODxARDQ8MDwwQChEQEg4PDgwQDBEMERARDAsRDhEOEAoOExAPCw8MFQ0KDRMUDg4LEg0RDw8KDxMODBAUDw8MDQ8PDQ0RDw0LDxIOEAsQDRILEQ4NDw8QDBEJEQ4RDBAPEA4ODgwREA8QEwgPEBMMEAwTEg0PDxMMDxATDg4RDBARDw4PEg4TChIREwwNEQ4UDBIMEw4PDhERDxAOEQ8ODQ4RFBAPDxEPEg4PEBAODw8PEhARExEMDQ0SERANFBEUDwsPEBAMEw8RDxAMDxQVDw8NEA8SDg8RDg8QFgkSDxAMEw8NEg4SERAQEQ4PEg0MEQ8VDxIMEg0REgwPDRcREQsNEBMSCQ4RERMLEA4WDBAOEBIKEwwUChMREA4NEg4TDw0OEBULDw8SEA8UCRIMFgwQDhETDRAMEg0NDxETDQ8OERMOEQoTDRELERQQEwsTCxMPEA4PEA4UDw8ODhEPEA4TDw4QEA8KExAPCxASEQ8ODwwQDw4PEQ4PDg4NEQ0ODBESEQ4MEhAQCwwREw8KDxAQEQ4ODRQNEwwPDw8RDxMJFAwTCxEQEBANEgwVDhAMEhQQEA4RDRIRDxIOEA4QEBEMDRQQEBASDg8REQ4NEBIPERARDhAPDRAPFA0PDhIRDxIOEA4UDg8QDQ8QFQ0RDg8PDhIOEAwSEg8ODxMLERISDAwODhYRDwsSEg4PDhEQEAwPEw8SDg8PEw4KDg8UERILDxIREA4QDREQExEPDw8RERAMDhQTEA8OEBIQCxARERAMEBEUDhEMDBAREgwTDxMMDxIREQ0TCxUTEgwOEw8TDRMOEQ0PEg8RDBEPEQ8REAwQEBEPDg8QEw4REQ8QEA8NExESDQ4SEQ0REg8NEREPDQ8RDhMPEAoSEBEQDg8MFBETDA0PEREODw4PDxEPDBAPEBAPEBAQDhIMDgwSEw4LDxAQEw8NDg8QEw8QDhELEQ8TERIPDg8NEQ4TEBINEg8SDA0REg4PFRAPCxIPEA4RDw4QEQ0NEREQFA4PDg4OEBENFQ4SChENEhAREQwRDxQKEA0TERENDRIUEg4PDhAREA4QEhEOEQ8QDxAOEhASDw8PEg8OEA4SDhMQEgsTDxAPDQ8PEQ0TEBIODhAPDw8SEQ4PDREMEQ4TDQ8PDBEQFgsQChEPExEPDwsREA8MEhIQDg8SEQoOEBEOEQ4QEREQDA4ODg8SDw0PEg8PDBENExARCw8QDREPEwoSDRINDQwQFA8NDhERDw4PDhAODwwSDhILDg8TEQ0QDhALERISDg4PDg4QEBEPFA8PDhEQDxIOEw8SDRIQERAPEQ4OERMPDxANEhQODxETDRMQEg0TFBAPDRMNEQwRERMRDxAOEA8RDw4QEBEOEQ8NDw8SEBIMDw4SEA0ODxEQEg0PDxAPEA0PERIOEA4PDw8PERMOEQ4PDhEPERAPDxAOERAPDxIPDhIPERAUDQ8NExEQEA8PDxIREQ8PDg8PEhETDhEPEg8PDBAWEQ4MDw4TEhANDhASDg0LERITDA0QDw8NFA4QDBIPEA8ODw4UEA0NDxEPEg0OEBERDhELEA0RDBASDxINDgoSDw8REQ4MEA4QDw8ODhEPDw4QDw8OEA4ODxANDxIPDgwPDhINDw8PDg0PEBEMEA8NDg8NDBARERAJDxASCw8NDxINEAsRDBMPEQ8NDw8RDRINEBAQDQ0ODhIQDg0PDw4QDw8NDw8PDQ4QDw0OEA8PDw4PDg4OEBIRDw4PDg8NDxAQDw8RDxEODw4PEBEREBEODQ0PEBERDxIODQ4QEA4QEBINEA4NDRIRDxAOEBEPEBAOEBEPDxMPEA4RDhEOEBESEA0RDhEPEQwRDhAOERERDwwPDREQEw8RDRERDg0REhERDw4NDhESDxAOERAPDBEQERISDw8PDRISERARDw8NDhAUEhEPEA8ODhAREBIQDw4QDhEQEg8PEhQNDRAREBAPDhIRDg0UExAMEA8RDhEQDw8QEA8RDA4PEg0QERIODg8PDxAQDhAQEA8RDhAQEhATDg8REQ4QEA0QDhEREAwQEREPEBERDw8REhEODg4SEhEPERERERAOERARDxEQEhEQEA0QERMNDxASDw4SEA4PEg4QEg8PEA8QEQ8PEQ4QERAOERIREA0QERIODhAVEQ0NEBAREg8PDhEREA4RERESDg8ODxASEA8RDhEPEBAREA8QDQ8NEREREA4RDw0OEhAPEBESERARDg0PEQ4PEBEQDxINDg8REA8ODxIOEBAQEBEQDxANEBIQDw8RDxAPDxAPEg8QDRIOEA8PEQ8RDxIMDA4REA0QEREQDw0NERASDw0QEBEOEg8SEA4PERINDxASDg4REQ4NDxAPEhEPDA0QEhUQEAoPEBIPDxEOExEPCw8REBAODw4QEQ4REAwLERMODQwRDw8OEBIODg4RDA4QEBIMDxASDA0QEBQOEQ4REBAQEBMMERARERASEBMNEA4REhAQDhEQEhIREg0PEhMREBINEQ4REA8RDxAMEg0QERERDxENEA4QEA8RDRAPEBEREA0TDhAODg8OEQ4RDg8ODxANDw0QDxARDxAMEQ4NDhASDRAMDwwOERAQCA4PFQ0MDw0PDBMMDw4SEA0SDhIODw0REg8SDhANEA8OEA8TDhENDg4QEg0PDRINDxAQDQ0SDg4PEBAODg4QEBAPDRANEREODQ8TDxENEBAQDw0TDREODw8PEg0TCxIQEBENEQ4UCw8NDhIOEwsSEREUCwgFHxQMDAwTEBgFFgoLEBERBhUOHAkJERARCRQLFQ4PEwsQCxYNDg4NEwwVChEOEBENEgsUCxAREBELEg0SDA0QDhQMDw4REQ0NCREPEBAPFA0QDRIPDRMMEQ8WDg4QDxQKEw8QDxIUChMPFA8OEA0VCxQMExMSEQkTDBUNEhEPFBATCRANEhMQEQ0SEBIODxEPEQ8RDw8SExEPDhAPExATDg0SERMLFA8SDxESCxMNExAUEBAUDRQNEA8TEw0UDhQNEA8RFQ0SDRMOEhAPEA0TEBAQFBEPFBANDxESEBMPEBEREQwSEREPDhEQFA8SDg8SDxEMEg4SDhEUDQ4PFhAODhAUDg8OFBQNEA0UDxQOEBIMEQ4UDhYODhENEhEUDBAPEBINEw4PDREQDxIPEg0RDw8NEREQEQ8OEA8QDw0PEBEQEw0PDQ8QDg8PERASDQwQEBAQDg4QEQ8SDQ8PEA4PEA0PDhIODw4REA0MDxIPDw8PEA8NDhAQDxAPDg4QEA0NERINDA8QEA8ODxAODxAODxAREA4NEBEQDw4NEA4OERIPDQ8OEA0QEA8NDhEQDwwREA8NEBAODg8RDw4NDxAPDg4QEBAODw8PDg8RDQ4OERAQDxERDRAOEBAQDhIRDRINDg4RDxEQDREPEw4ODhEPDhENEQ4QDxAODxAOEA8QDw8QERAPDg0PEA8PDhAREBAPDw4SDw0OEBIRDw0PDxERDw4NEBAQDw8PEBEODg4PEBAPDhEPEBAODQ4SDxAOEBAOEA8QDRIOEA4OERAQDhINEBAODw8QDhAPEBAPEA8PDREREA8PEQ8RDg8PEA8QEA8QDxAPEQ8QDxEQDxAODw8RDxAQDxAPDw4QEBAQDxEPEA8QDg4PDhAQEA8QDxAPEA8QDg8ODxIQDw8QDRAREA4ODxARDw8PEBEQEA8PDxAQDw8PEBAPDw8PEBAPDxEQDxAPDw4PDg8QERAOEA8QEA8PEBAODg4PEBAQDw4QEA8PEA8QDw4PEBEPDw4RDxAREA8QDw8RDhASEA4PDxARDg4REQ8QDw8PDxAQEBAREBAODhAQDw4REBAOEBAQEBAQDhAPEQ8PDw8RDxAOEBAPDw8PDhAOEBAPEBAPDg8PEBAODxAPDxAPDxAODhAQDw8PDw8PDxAODw8PDxAQDxAODw4PEBAQEA8PDw8PEA8PEA8PDhAQEA8QEA4QDw8OEA8PEA8PDhAQEA8PEBAQDxAQDxAQDw4PDxAQEA8QDw8PEBAPEA4QDxAPDw8PEA8PDhAPEA8PDxAQDxAPDg8PDxAPDw4PEBAPDw8ODw8QDw8QEBAODw4PDxAQDhAPEQ4PDw8QDxAOEA4QDg8QEBAOEA8QDw8PDxAQEA8PDxAQEBAQEA8QDxAPDw8QEBAQDxAPEBAPDxAREBAQDxAQDw8QEBAQEBAQDw8QEA8PEBAQEA8QEA8QEBAPEA8QEBAQDxAQEQ8QEA8QEBAPEA8QEA8QEBAPEA8PEA8QDxEPEA8PEBARDxAPEBAPEA8QDxAQEBAPDxAREA8PDxEQEA4QEBAQDxAQEA8QDw8QEBAPEBAPEA8PDxEPEA8PEBAQDxAPEBAPDxAQEBAPEBAPEBAQDw8PEBAQEA8PDxAPEA8PEBAQDxAPDw8QDw8PEBAQEBAPEBAQDw8PEBAQDw8QEBAPEA8QDxAPDw8QEBAPDxAQEA8QEBAPDw8QEA8PEBAQEBAPDw8PEA8PDxAPDw8QEA8PDxAQEA8QEBAPDw8QEBAPEA8QEBAPEBAPEA8QDxAQEA8PEA8QEBAQDw8PEBAQEA8QEBAPEA8QDxAPDxAPEA8QDxAQDxAQEA8PDxAQEA8PEBAQDxAQDxAPEA8QDxAQEA8PEA8QDxAPDxAQEA8PEBAQDw8PEBAPDw8QEBAPDw8QEA8PDxAPDw8PDw8QEBAPDxAQEA8PDxAPDxAQDxAQEA8PDw8PDxAPDxAQDxAPDxAQEA8PDw8PDxAPDw8QEA8PEBAQ";
+  let chBuf = null;
+  function playChain(vol, delay) {
+    if (!opts.sound) return;
+    try {
+      const a = audio();
+      if (!chBuf) {
+        const bin = atob(CH_B64);
+        chBuf = a.createBuffer(1, bin.length, 22050);
+        const ch = chBuf.getChannelData(0);
+        for (let i = 0; i < bin.length; i++) ch[i] = (bin.charCodeAt(i) / 31 - 0.5) * 2;
+      }
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = chBuf; g.gain.value = vol;
+      src.connect(g); g.connect(a.out); src.start(a.currentTime + (delay || 0));
+    } catch (e) { /* sem áudio */ }
+  }
+  /* amostra do tapa (thai-movie-slap-sound, primeiro tapa): 0,18 s a 22 kHz, 5 bits (valores 0–31), em base64 */
+  const SLAP_B64 = "Dw8QEA8PDw8QDw8PDw8PDw8PDw8PDxAPDw8PDxAPDw8PDw8PDxAPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8QEA8PEBAQEBAPDxAQEBAQEA8PDw8PEBAPDw8QEA8PDw8QEBAPEBAPEA8PEA8PDw8PEA8PDxAQEBAQEBAQDw8PEBAQEBAPEBAQDxAQEBAQDw8PDw8QEA8PDw8PDw8QEA8PDw8PEA8PDw8QEBAQEBAQEBAQEBAQDw8PDxAPEBAPDw8PDw8PDw8PDw8QEBAPDxAPDxAQEBAPDw8PDxAPDw8PEA8PDw8PDxAPDxAQEBAQEBAQEBAPEA8PDw8PDxAQEBAPEBAQEA8PDw8PDxAQEBAQDw8PDw8PDw8PDxAPDxAPDw8PDw8PDw8PDw8QEA8QDw8PDxAPEA8PEBAPEBAQDxAQEBAPDw8QEBAPEBAQEBAQEBAQEBAPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDxAQDxAPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8QEBAQEBAQEBAQEBAQEA8QDxAQEBAQEA8PDw8PDw8PDw8PDxAPDw8PEA8PDw8PDxAPDw8PEA8PDxAPDw8QEBAQDw8PDxAQDxAQDxAPDw8PEA8PDw8QDxAQEBAPEBAPEBAQDw8PEBAPEA8QEA8QEBAPDxAQEA8PDxAQDxAQEA8PEA8PDxAPEBAPDxAQEBAPEBAQEBAPDxAQDw8PEA8PEBAPDw8PEBAPDxAQEA8QEBAQDxAQEA8PDw8QDxAQDxAPEA8PEA8QDw8QDxAPDw8PEA8PDxAPDw8PDw8REBAODxAPDxAQDw8PDxAQDw4ODg8ODw8ODw4ODw4PDw8PDg4ODQ8PDg4PDg4PDxAQDg8PDw8PEBAQEA8REBEQEBQYFxgWFhERGBgZGBkYDQ4YGRkZFQ8MExkXGBQMDQwOFBESExIQDhgYExcUDxcXFBgTEBcVGBMZEQ4ZEwsRFhITFhIUFhUVDREVFxQTERQXFxQLERETFBASDQkLERQTEwgKDhIJCRMVEAcNDhEPEQsPDwkREgoFDxEQDAgLCxESCgcIDREJAwQJCQYCAwwOBQAHDQ4KBAULAwcKDAwFBQcKCAoMCwgFBwoJCQUBBw0GBwgFBgwKCAgFBgYIDgoIBwUJBgYHBwcGBQYICAgFCAcGCAgICAcJCwgHCQgKCgwJCA0LCQkMCQgLDg0MDw8NCw4QEg8QDg4TExERERISFBMRExQWExUXFRoYFBUXFhcVFBobGRoVHR0WHRkbHxwfHhwZFRobHB0eGhkaGh0fHR0bHRwcHBsbHRobHRoZGx0cHR0bGh0aGR0cGhYYGhwcGhoZGBsbFBocGxwZGhYYGBsdGRkUFRkXFRYZGRMQFhkUFRYRExgUERMTFA8SExIRExEODA0QDw8MDAwODQsMDwoJDAoICAwLBwYGCAsKBwgJDAgFBAgJCAcFBQcHBgcIBgYGBwcEBAgJBgYFBQUGBQQFAwUDBAYABQcCBAUDBAUDBQUEAwEDBAQEAgYHBwgGAgECBgYEBQUGBAQEBgcHBwQHBgcKCAcEBQUICwgICQcHCgwLCQkICQsKCgoMDAwNDAsKDg0ODg0QDg0ODg8QDw4PExMPDg0NERUSEA8QExUQEhMPEhQSEhUUExETFRQWFBQUFBUTFRkXExUWFxgXFhUYGRwYGRoXFxgYGRoZGhgYGRkbGBgVGBsaGRocGhkYGRwZGRcYGRsbGBoaGBgXGBkYGBcYGBcZGRgaGBcWFxgYGBoVFBYYGxgUFxYVFxgYFBQVFhcWFhUUFRUVFRQUExQVFhMSFBMUExEUFBIRERESERAQExAMEBMREBAPDg8PDg4ODxAPDg8ODQ4ODw0MDAwODQsNDg0NDgwKCwwNDQwKDAsLCwsLCQoJCgwMCwsJCAwLCAgKCQgJCQoLCQkKCggICQsJBgYJCgoKCQcHCAkJCQkHBQkJCQgHCAkJCAoHBgYHCgkIBgcICAcHCAgJCgkICAkICQkJCQgKCgoICAsLCgoKCQoKCgoKCgwMDAsKCwsLCw0MCgsMDQ0NDg0MDA0ODQ0ODgwODw4NDQ4PDw8PDhAPDhESEA4PEBEREhEQEBEQEBESEhEREBETEhESExISEhISEBETEhMTERIUExMUExMTFBQTExQSEhQTExISExQVFRQTExMVFRQTEhITFRUUExMTFBQUExMUFBMUFRQUExQUFBMTEhQUExUVExISFBITFBQVFBMRExMTExMTEhMTEhITExISERISERIRERISEhISEhEREBETEhESERAREBIREBEQEBAQEBAQERIQEQ8QDxAREBAQDxAPEBAQEA8PDw4PEBAQDw4ODw8PEA8PDg8QDw8ODw8ODg4NDQ8PDw8ODQwNDw8ODQ0ODw8PDg4NDg4NDQ0NDg0ODw0MDQ0ODQ4ODQ4ODg8ODg0NDg0NDg8NDQ4ODg4ODg0NDQ4PDg4ODQ4ODw4ODA4ODQ0ODg4ODQ4NDg8ODg0ODw4PDw4ODw8ODg4PDw8PDxAPDg8PDw8OEBAPDw8PEBAQEBAPDw8PDxAQEA8QERAQEBAPEBAQEBAQEBEQERAQERAREBEQEREQEBEREA8QERIRERERERAQEBEREREREREREhERERESEREREBERERIRERAPEBESEhEQEBEREhIQEBEREhEQEBAREhEREBEREREQEBARERERERAQEBEQEBARERIREBAREBAQEBAQEBAREREQEBAQEBAQEBAQEBAQEBAQEA8PEBAQDxAQDxAQDw8PDxAQEA8PEBAPDw4PEA8PDw8PEA8PDw8PDw8PDw8ODw8ODw8ODg8PDg8PDw8PDg4PDg4PDw4ODg8PDw8ODg4ODg8PDQ0NDhERDw8PEA8PDg4PDg4ODA0NDQ4ODg4ODg4ODw4ODg8ODg8ODw4ODg8ODg4ODg0NDg4ODg4ODw4ODg8PDg4ODg8ODg4ODg4ODg4PDw8ODg4PDw8PDw8PDg4PDw8PDg8PDw8PDw8PEA8PDw8PDw8QDw8PDw8PDxAPDxAQDw8QEBAQDw8REBAQEA8QEBAQEREQEBAQEBAQEBAQEBAQEBEREBAQEBAQERAREREQEBAREBAREREREBEQEBAREREREREREBEREBAQEREREBAQEBAQEREREBAQERIREBAREREREBAQERAQERAREBAQEREQEBAQEREQEBAQEBAQEBEQEBAQEBAQEBAQDw8QEBAQEBAQEBAQEBAPEA8QEBAQDw8PEBAPEA8PDw8PEBAQDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDg8PDw8PDxAPDw8PDw4PDw8PDw8PDw8PDw8PDw8PDw8PDw8PEBAPDw8QDw8QDw8PDw8PEBAPDw8PDxAQEA8PEBAPDxAQEBAQDw8QEBAPDxAQEBAQEBAPEBAQEBAQEBAPEBAQEA8PEBAQEBAQEBAQEBAQEBAREBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAPEBAQEA8QEBAQDxAQDxAQEBAPDxAQEBAPDw8PDxAQEA8PDw8PDw8PEA8PDw8PDw8PDw8PDw8PDxAPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PEA8PDw8PEA8PEA8PDxAPEA8PEBAPDxAPEBAPEBAQDw8QEBAPDxAQEBAQDxAQEBAQEBAQEBAQEBAQEA8QEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAPEBAQEA8QEBAQDxAQEBAQEBAQDxAQDxAQDw8QEBAQDw8PEBAQEBAQEA8PDxAQDw8QEA8PDxAPDxAPDw8QDw8PEBAPEA8PDw8PDw8QEA8PEA8PDw8QDw8PDw8PDw8QEA8PEA8PEBAPDw8PDxAPDxAPDxAQDw8QDxAQDw8PEA8PDw8PDw8PEBAQDw8PDw8QEBAQDxAQEBAPDxAQDw8PEBAQDw8PDxAQEA8PEBAPDw8QEBAQEBAQEBAQDw8QEBAQDw8PDw8QEBAQDxAQDxAQEA8QEBAQEBAQEBAPEBAQDw8QEBAQEA8QEBAPEBAQEA8PEBAQEBAQEBAQEBAQEA8QEBAQEBAPEBAQEA8PEBAQEBAQDw8QEBAQEBAPEBAPDxAPEA8QEA8QEA8QDw8QEBAQEBAPDw8QEBAPDw8QEBAPDxAQDw8PEBAQEA8PDw8QEA8PDw8PDw8QDw8PDxAQDw8PEBAQDw8PDxAQEBAQDxAQDw8PDxAQEA8PDxAQDw8PEA8PDxAQDw8PEBAPDw8QEBAPDxAQEA8PDxAQDw8PEBAQDw8PDxAQEA8PEBAPDw8QEBAPDw8PEBAPDw8QEA8PDw8QEA8PDxAQEBAPDxAPEBAPDw8PEA8PEBAPDw8PEBAPDw8PEBAPDw8PEA8QDw8PDxAPDw8PDw8PDw8PDxAQEA8PDw8PDw8PDw8PDw8PDw8PDw8QDw8PDw8QDw8PDw8PDw8PDw8PDw8PDw8PDw8PEA8PDw8PDw8PDxAQDw8PDw8PDxAQDw8PDxAPDw8PDw8PEA8PDw8PDw8PEA8PDw8PDw8PDw8PEBAPDw8PEA8PDw8PDw8PDw8PDw8PDw8PDw8QEA8PDw8QEA8PDw8PDw8PDxAPDw8PDw8PEA8PEA8PDxAQEBAPEBAQEA8QEA8PEBAQDw8PEBAPEBAQEBAQEBAPDxAQDw8PEA8QEBAQEBAPEBAPDxAQEBAQDw8QEBAPEBAQEA8QEA8QEBAQEA8QDxAPEBAQEA8QEBAPEBAQEA8PEBAQEBAQEBAQEBAQEA8QEA8PDxAQDxAQEBAQEBAQDxAQEBAPDxAQDxAPEBAQEA8QDxAPDxAQEBAPEBAPEBAQDw8PDxAPDw8PEA8PDw8PEA8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8Q";
+  let slapBuf = null;
+  function playSlap(vol, muffle) {
+    if (!opts.sound) return;
+    try {
+      const a = audio();
+      if (!slapBuf) {
+        const bin = atob(SLAP_B64);
+        slapBuf = a.createBuffer(1, bin.length, 22050);
+        const ch = slapBuf.getChannelData(0);
+        for (let i = 0; i < bin.length; i++) ch[i] = (bin.charCodeAt(i) / 31 - 0.5) * 2;
+      }
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = slapBuf; g.gain.value = vol;
+      if (muffle) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600; src.connect(f); f.connect(g); }   /* abafado: corta os agudos */
+      else src.connect(g);
+      g.connect(a.out); src.start();
+    } catch (e) { /* sem áudio */ }
+  }
+  /* amostra do despertador (microsammy-clock-alarm): 1,8 s a 22 kHz, 5 bits (valores 0–31), em base64 */
+  const ALARM_B64 = "Dg8QDw4TDg0QDQ8QDg4PERAQEw0OEQ0QDg8PDhARDhENEhINDw4QEhARDhERDRIQDhEQEQ8NEQ0UEA8SEA8TDxAPEBIOEw0PEQ0QEQwQDhEPDRENDxAKEhAQEQ8SDRERDhAQDhQMDw4SEQ0REA4SDg4RDBAOEQ8PEw8OEgwREBERDw8MDhEMDxALDw0PDw8PDg4PCxMSDxEQEREQEQ4QDwwVDw8REBERDxIPFA4QEw4SEg8PDQ0PDRILERIOExIPEQ8SDA8SDhMPDBEODg8MDwoRDQ0QDw8UDhAQEhEPFBAQEg0QEg0QDhEODxANEBMNEg4OEhAREBMSDhESDhUNDg4NDQ4RDwwSDAwRDBEQEBAPEA8PFQwQDg0RDw4PDxMPERMNFQ8PDw8QEA8RCxEODBIODQ8OEQ4QEA4VDhASDg8RDRANEg0OEQsQEg0REQ4RDxUPEhENERENEg4QDw8QDBIRDRINDhQQEw8TERAUDw4VDhISDg8OEQ0NEAwPEgsSDg4QERANDhIMEg8NEw8QDw8PDhAPCxMNDxEPEBISEg8UDxAWDxEREBEREA8OEwwREQwREQ8QDQ4NEhMMEw4NEQ8OEA0QCxANDhQQDhINEBEREQ4UDhASDhEVDxMOEA0PEg0PDgoQEAwQDhIOERANEhINEw0ODw8PDBAOCxALCxIMEA4PDg8SEA4UDBERDREPEA4PEQ0QFA0TDg0QEBAQERMOFBENEw8REQ4ODxESDRUNEBMPEBAOEQ8RDA0TDA8PDA4PDhANEgwSEQsPEA0SDxAODxEMEg4NEw8MEA4SEBMPDRIODhMMDxEPEAwRDQ8RDQ8RDBMREBAQEw4QEQwSEQwRDQ8OERANEBEMEw0PExAREBEPDhQQDRIMEREQEREREA4TDBETDxIPDhAQEA4PEAoSDw0SEA8RDg4NEhANEg0NEQ4PEA8QDBILDhMOEQ4DEBcbEwwPDBAUDhEXDxESEg4QEQsPEwwXEhAREA8QFBIMDw8LEwwOEg8NDA8QDBQODxMNEBMPDw8TDQwTCxATDw8SDRISEwwSFQ4REgwUEw0QEg8LFBIJEQ8KEw0QEhQODxMPDRYPDREKDhAOCg4RCgsUChATEBEODhAUFgwUFA0UEA4OEREQDw4JFw4MEg8PERISDxMNDhYKDhMODQ8QEA8UCw8QBw8TCw4ODwwPEQgRDgkQDwoSEREMFBIOFA0MFA4NFBEODRUPDxQOEBYMEREQDxEUCwwQChARChMRDw0SEQkREwgSDw4SDw4OExAJEg4LFA4PDw4OEhUODBYMDxYREhEQEBERDREWCRAPCg4RDw8PDwsUEQoVEQwRERAREREMEwsMFQ0LEg0NDA4NDRULDhMLDhQODw0TDBARDBQXDhQSDQ8SFAwSEQ0TDwwVDw4OEAwLFBANEwoNFA4PDxIMDRELCxMLEA8LDhITDxIVChAUDRUSEBESDw8UFAoTDwwTEA8SEhEQEwwKFw4PEQ4PEhAREBMLEBQJDRAOEREODQ4SCxMPCA8RDA8PEA4RDwoUDw4WEQ0SEhMPFA4PFAwOFg0PExIODxQNERMMERUMERESDhISCw4QDBQQCxEQDwwRDwsRDwoRCg0SEAwOEg8OFg4OFQ8TExEPFBUODxYMEhMPERAODxIPCBESCRIODA8QDg8PDQkTDAkUDw0RDw8QEg4NEwgMEwwNEQ0QDhALEBIKExUMERMQEREUDhQQDBUTDBURDw8TEg0SDQ0UDAoSDg8PEgwMEg4PEwkPEg0OEBIMDxILDxELFBAMDBAPCxARCREPDRMPDxITDw8WEw0XDxAUDw8SEA0PFAoLEgoODgwODw0NEBIIERMLDw8NERAQDhEQCxUPCxEQDQ8NEA8UDg0VDg4WEA4QEhIRFAwSFQ0RFQwQERIODxEMEhAJERAJDw8NChAPDBEOChUODhISEA4SDg0TDQ4TCQ4SEQ0QEg4PFQ0TFA8VFREQFBQOERMLExAOERAOEBMQCxQQDBMODRAODA4QDAsUCwsSDhESDg8QEg0RFQsQFA4QEQ8SEREMExINFhUNEhERERERDhUODBQPDBQPDgwQDQ4TCw0UCw0SDg8PEg0PEQwSEwoREQ4OEREOEhMOEhENFREECRUXEg0MCw8PDxESEBAUERASDw0PDxATEg4QDgsPEw4ODQwNDw4PEhAMDw4ODw8OEA8ODhEODhANDQ4RDw8RExASDhETEA8TERAQEQ8SFA0QEg4REhAODhALEQ8NEhAMEQ0MDhARDRIMDBAODxMNDw4TDw4SDhASDREREBEQEQwREg4QEg4TDw8NExEOEhAMEA8OEhERDxEOEBIPDRILDQ0ODQ4NCg0SDg4RCxAREQ0RERAQEQoREg0QEA0OExIQERENFhIPEhMQExEREBUODBALDRIQDQwMDg4UDBARDhESDRAQEQwPDwoQEQ0QDw0PEBANExAOERENEQ4PERIODhMQEBQQDRMQERIUDxARDQ8UDhASDQ8QDw0REg0QEAkRDw8ODwsMDw4MEg0LEQ0OEBEOEBEODRUPERIQEhMQDxEUERMVDRESEBETEA4PEg0SDwwPDwoODg0OEBALEQ0NEA8OEQ0ODxMPEBINDhMOEBIPEBAUDhISDxEUDA8PEBETEg0SEQ4TEg4TEBEPEg8PExENEgwOEBAODQ4KDA8MDRIKDQ0NDRIQDxATDhISDhMTEQ8RDw8REgwTEA8REQ4RExIPEw8OFREREhAPEhEPDxQNDw8LDREODg0LCg4QCg8NCw4PDA8PEA0SDw4TExATEA8REREPFA8QEg8OFA8REhIOEBIOEBMOEBELDg8RDhAOCg0QCxEPDQ4PDQwQEA4SDgoRDg8QEQ0OEA4MEw0OEg4OEBERExQPEBYOFBMQEBMQDxARDhMRCw8ODRARDw8QDwsSDQ4RDwwPDQ0OEg0MEAsOEg8OEQ8PDhEMERMODxIOERIREBERDRIQDhITDhEPDw8TDw4RDwwSDw4REA8NEAwPEg8NEgsOEA8NEBANDhEKDxINERAPDRIREBITDRMQDxITERITEA8UEhAWEBETEg8SEhAOEwsOEQ0PEQ0MDg4NDhELEA8MDhEOERAPCxEPDBEPDREPDRARERAMBREZGQ8PDg4QEw8SFg0RFRAQEQ8MEBIOFBEOEBAMERIQCw4ODBIODxMNDA8PDw0QDg8RDQ8UDQ8PEAsOEgwOFA4QEw4TExENExMOEhMMFRAMERENDhIPCRIODBMNDhEQDREQDw0WDA4RCg4QDA4NDwsNEwoREw0RDw0REhUNFhINFRIMEQ8REBAQDBcODxUPDBIPEQ8SDQ8VCw8TCw4SDw8PEgwRDwgOEQgQDQwMEBAMEQ4KExALFBAQEBURDhMQDBQMDhUPDhASDxAVDxAWCxIRDw4SEQsLEQoQEAkQDgwPEQ8NEREKFA8NEg8NERAPCxMNCxMNDhIPEBMQEA8WDBIXEBIVDxEREA4REwgQDwoQEg0QDg8MEw8LFA4JEw8PEhAQDRILDhQNDBQKDg0ODA0QCgwRCBAVDREQEQ4TEw8UFw0YEw8RExEOFBELExENFg4ODw4NDREPDBQKDhILDhAODAwQCw0UCxIRDBATDhAREwoTFA0UEA0SEAwOERINFxANFA8OFRARERQODRYNDxQMDRALDw8SCxASCQ4SCxIQDg4PDwwUEgsSEAoTDxAPEQ0NEw8NFw8OEw8QDxMPERQNDxgNExURDxESDxIVDRMSCREQDg4SDwoNDgcTDQoQDAkNEBANEw8LFAwQFRAOEhEQDxYNEBMMERMOERMSDhAUChMTDBEQDBMSEQwUEgsVEQ0UDw0QDQwKEAgIEQsKEQoNDg8ODxIKDhQNEBUOEg8RDhISDRMUChQUDxIREQ4TEA0VEAsXEA4QEQ4PEg8OFgsOFA0PEBAMDQ8MDRMIDw8KDhENDA8SCxARCxYRDBARDQ8SEgsUDw4VDw8UEA4PEg8PFw4PEw0PEw0OEBMKDxMLEBILEA4LDhARChIRChAPCRENDQ4PDQwUEAwUDw0TEBISFhESFw8QFw4QEg8PEBIPExQLERMJERAPDhAODBAQCRMNCBAODQ4QDw0SDQsVCwwSDgwPEA4NFA0PFAoRFBASFRQRERcOFRMOFBMNEhMSDhMRChIPDBMPDBIQDwsTDgwTDQwSDQ8RDwwNEgoNEgwPEwwRDw8NERIKEBILEhIQExEQDhQRDhYUDRUSERQKBBQbFQsNCwsSDg0REgwQEw4PEQsLEQ4PFA8ODg4MEhMNDxAMDxIPERIPDA8QDhIQDhIRDhESEBETEAsSEA4TFA4REQ0QEw0NEw8NEA0NFRALEBALERIMCxELDxINDRQQDBIPDA8TDRIRCw8TDRASEQsSEgwSEQ0SEQ4SFREOFw8PExANExAQDxAJDhIJDBAMDBAMDBARCxQRDBATDRESDw0RDg0TDQoQEAoPEA4PFA4QEw4NFhEPFRIMEBIOExMMDhMLERUSDBEPDRARDRMSCQ4ODA4VDgoNDAkTEA0SEgwRFBAPFQ8OEw4PExENFBELDRUNEhMNDxMOERUSDRISChMSDhASCQ0PDA0VDwoPDQoQDwwRDwsNEgwQFhALFA8RExINEREKDxILDhMLDg4ODBYSDhMSCxUVEBETEREUDg0TEAwVDgsOEw0QEQ0MEQoOEw0MDw4LEA8LDREJERINDxUQEBIRDBMRDhQQDRIWDhATEQ4YERAUEQ4VEg0QEw0NEgoNEQwLEQ0NERMKEBINEBINERINDhEOChIOCQ4OCxIQDg8TDRAVEA8WEw8UEQ8TFg0REgoMFA0PEhANERAOFRQNEhMKEBIODRELCg4NCRMQCw8PCw8UERESDQ0WDg8SEAoODgwOFA0RFA0RFREQFxQPEhUOFxQPEhIKDhMPDBIOCRANCxEQCg8OCgsTDA0QDAoQDA0SEAoOEQoPEw8OEQsPEhENFhILEhMMExQPExQPDhYQDxYSChMQDg8RCw8QCQwTDA0TDQ0PEA0SEQ0RFAkPEQ8OEg4MDw8NExILExEMDhUPEBMQDBQODhYQCxESDREVDxAWDA8SDQ0VDwsOEAoPDwoPDwkMEQwOExIJEQ4MEBAMEhAMDhMODRUQDREPDRUSEBMVCxEWDxAXEBASDw8VFAsTEQsQFAwREg8NEgwMExAIEA4IDg8NDhELDBENDBYPDhAQDRASDxITCg8UDBAUEQ4TEA4TFA8UBggXHBMMDg4NEhEMFxAMFRINDxAMChQNERUODxIMDRMTCwoSCg8SDBISCw4QEgwREg0REg0WEQ4RERAJFRAMFhQMFg8SFBQMDhYNCxULDxQLDQ8OCxIUCAwWBhIRDxETDQ0REQkUFAgRDAwQEA0PEA8JFg4NFxEOEQ4SEhgREBkLEhYNDRMQEAwRBxITBxARCA8REA8OEAgTDwwVEQkRDhAMFBANEgsJFAwMEw0ODRULDxQMDRYJERYRDhQXDBEUChESChURDgwUEQwREgoVDgwRDg0OEwwIEg4JFAoOEg8PEhINDRcJDxUMEhMODxERCg8TBxUUDRASDRITEwwUEAkZEw4UEQ4REQ4LFQoLFAoLFQ4NDA4KDRQIERUIDhQNEhAUDBISChMSCRQRCw8PEAoVEAsUDwsZDw8QFBAOFA0OGRAQFwsOEBIJDRIJCxMHEhIMDxANChEVCxIQBxUQDhESDQwREAgWDg4VDg4SERAUGBANGgsPFBAQFA0NDxULEhUJERMMDxIQEBARBhQRChQRCRAOEA4UDwsWCwgTDg0UDQwJEQsQFQoMFQoQFBIREhYNFBYNFBcJExIQDRMSDRQSCBUOChURDgsSDQwVDwoXCQwRDw0SFQ0LEwkOFQgPDwwLEhENEBgIEhEMFRYQERMQCxUUCRcQDhIRDhQUEQwXCwsWDQwRDAwPDgkLFQcOEgkMEwwPDhAJEREHExQKEhMNERETDBUOCRQSChYPDQ8SDw0WDg8YDQwXDhAQFA0PEwsPFwoTFQsNERILEREIEBEGEw4LDhEMChARCRYOChUNDRIUDQ8VDgoYDRIWDg4SEA0RFwsQFwkSEg0QEw0LDxMIFBIJEhAKEA4NDRIOBxQLCREOChAKDQ0VDQ8XCwwUDQ4SDw8PFAsUFwwSFwsSEREQFBQMFBEKFhIKEg4PCxMPDhYPChYLCxIRDg4SDA0UCg4VCA8RDwwSEg0OEgcREQoSEQ0OFBENFBUKFw4MFRMPExURDRgQDRkOEBQPDRMSDgwWBwsSCg0SCg4PDwkPFAcREgkQEg0SEBILFQ8IFRIMFhAOEhERDhcMDRgPDRcQExMUDREVDBIYCQ4UDA8QBgQSFhENCwgQEA4NEhAMERINEg0LDw8OERYODxEODRcREREPDRESDhIVDA4QDhERDg8TEA0TFAwUEQ8NEQ8QERIMEQ4LExANDxIODQ4ODRYMCxINDRMRDwsRDBATCxMVDw4RDg8QFQ4TDgsUEwwTEg8NEhEJEw8NEwwMFBIQDBQNDhIODhMMEREMCg8UCg4QDA4SDBMQDQwTEA0TFAwTEQ4SEA8RFA0NFBEKFA4OEA8NDxAMDBMMDBYMDRAQEBURDQ8VCBIUCwwQDxAPDwwSEggSDgsREw8ODBAMFQ8OFg0MExIREBQRDRUMERQNDxUODQ4TDBIUCw8PCRETDA8REQkREQ4UEQkSDg0RFA8LEg4LEQ4MFAwODxEMERcOCxMMExUOERIRCxISCxIVChIODBATEA8TEAgUEQwSDg4PDwsPEw8LFgsMERAOEREPDRAKEBcLDxINDRERDxATCRQSCxMUDxEREA4UEw0WDAsVEw0TEA8MEw0OFA0OFAwMEg8ODRIKDxEJDRIJEhEOChASDRMTDBMSDBUSEA0VDwoRDwsWDg4RDgwQFA8PFw8NFQ4UFBIOEhINDhUKEBILDQwMDhIOCA8RBxMSDRARDhESEQ8aEgsUDQwUEw8QDQsMFgoPFQ0MEg8RExYREhQLFRcOEBMNDg0QCREPCxENBhISDg8RDwoTDQ0UDQoTCwoNFA4NEQsNFAwRFQ4QEhILEhcPEBMIEhANDxMPChISCRISDRQMCw8TDg8UDQgVDQ0SDQ4TDwoOFA0PGAsPEQ8QEw4OERMHEBQLExMNDhAPERQSChcQCxITDhIQDwsRDQ0XDAsUDwwSEBAOFAkPEAgPFQkLDQ0MDQ8KEhEJEREKExMSCxEPDBMQDBYOCxIRDg8XEA0TDg8ZDhATEAwRFAwPFQ0QEgkSFBANExAJERQJEw8LEQ4KDhQPChMPCRQQEBMRDRISDw8aDg4VDQ4TEBITEAoQFggSFQ0PEQwOERMOFQ8HFBILERIOEA4NDBMDChkXDw4MDA0RDw0UDQ0VDxAUDQwMFA8VFg4SEw0SFREQDhEKEBENFRIKEQ0PDxIQDhIQCxQNDxQPDgsQDA0UEQwUCxARDw8REg4MEwoRFgsPEA4OEhENERUHExANFhYPERAQDRYSChcNCxENDRIQEAkSCg4XDg4TCxEQEg4PFwsREQgPFA4SDBEIExIKExAKFBAOEhARChMODRYQDBUOERATDw4VDg0VCg0TDA8OEgkNEAkMFQkTEQwPEREOEhIJEhIIFQ4NDxEMDRISCxgODBQPEBISDw4SDgwZCxIUDQ4SERAOFQoRFQkSEQwSEQ4KDBAIFg4IEA4IEA4RDxMPChYPEBgRDhMODwwUCw4TCQwUCxESDw0NFAsUFQsSFQsWEhEOExEKEhAKFhAMEwsMCxIMCxMNCRQIDhEQDg8RDA4ZDhIYCxIPDw4UEw0NEgUUEgwQDgwPEREOFhMKGA4NFBMQEQ4OChYNDxcNDRINDhETDwwVBg8SCg4TCw4NEgoREwoWEgkSEQ4UEhMKFRAMFhEMFw4OEBMRDxYMDBQLDhYLDw4SChAUDA4UBxARDRMUEw0TEgoREgkWDQwNEA4PFBAIFAwLFA0QExQQERQQDxsMERQOEBQREBATCA0SBxESDQ0PDA4RFQkVEAkTEg4UExAMDw4KGA0LEgwKEg0PDRULDRMKDxcOEBMODxAWDBQVDBIUCBQTEw0PDQcTEQoUDwoTDQ4MFQ4LEAkJFw0PEg0MDhMNDxcNDxUIERIRDhEPCQ0VCBMTDBMQDg4TEg8UEggZEREVEQ4PEA0JFQ4MFgoLEA8OEA8LChYJEBQLDxILDAwRDRMVBhIRCxISDBAPEgkUEAwXEAkRDQ4REhAKFg0OFgwOGA4QDhMPEhcMDhMHDhIKEBARCQ4QChIUBxILCxATEQ4UEQoUDwwXDxAPEg0PFhELFwkNEgwQExINDhIKEBkLExEMEBQRERMUCBMQBxQRDRAOCwwQEAgWCwgRDQsTERINEgsOGQ4RFw4PFBASERgLEhMIERYMExIPDRATCxYSCxUSChQTFA8TDQkTDwwXDQ0TDg4NFA0OEwkKFQkSEg8LDxEKDxULFAwCFBgYDg8OChETCxgTDBMTDw8QDwkUDwwXDRESDw0REg8KFAoOFQ0REgwODxMNDREJExMMEhEMEA0SCBMSChIUDBQSEBMSEAoYEA4VEA0YDQ0PEw0PFgwJFQkQFQwPDg8JERQNDxUHEw8MEREQDQ8PBxUTCBMLCw8PDg8TEQkaDg4WDw8QEA8OFA0PGgcPEg0OEhAQDhIHExULFBEKDxESEBIUCBUMCBMRCxEMDQkTDwsUCQkSCg0UEA8MFgsQFgwPFAgSFBMPERUMExQJExMLFg8QDRURChAOBhUMCxEMDhAWDQkUDAsYChASEQ8REgwNFggQEwkSEg8NEhALERUFFhQPFBIOEBERChURCBgNDRMRDQ8PDQoYCw4YDA0WDxIREgwMFAYSFAoPEQcPDREIERAIExEJFRMPEA8SCxcRDxgQCxgPEA4UDw0XDg0XDBEWCg4NEgsQEwoPFQYSEQwPEA8JEBIKFRIIFQwMDxMPDhQRCBcPDxYODhERDhAXDw0ZCRAUDw8UDw4PFgoTFwgSEQwQEQ4QExMGFQ8KExAJEQ4PDRQPCxcKCRINDBQPEQwUChAWCw4WCxASERETFwsTEwoTFgoUEhINEg8LFRIJFQ0KFRISDhQODBMMCRcJDRAMCw8TCwsSBg0UCBIRDw0SEAsQFggUEQsUFBESFRILFBIJGA8QExAMERMQChcKCxUMDhMODg8OCQoVBg8SCQ4SDBEQEgoSEgYTEgsTEQoODhAJFQ0JFRAKFxERERIPDBcNEBkNDhcNEQ8UDBEUChAWCRMTCg4NDwgREQkTEgYVDg0QEw4KEhAKFw4LFQsMDhAMDhUOChcJEhUODxIQDhIYDRMYChMQDRETDwwQEgYUEAgQDQkPDQwNFBAIFwsLFA8NEw8QDxYLDxkLDRMKDhIQEBAVCRMVChIVCxMREQ8VFA0WEQkVEgsUEREOFA4MFQ0KFgoLERAODhMMDRMHDRUJEBAPCxESDBAUBxIRCRQTERAUEQoTEwsYDw0UEhETFhINGA4MGA4SFxANExMNDRcHDwkCEhgUDAsMCQ4TCRQUCxITDxEPEAkUEAwWEQ4TEA4REhAJFAsNFA0PFQ4PDhINDhQMEhQKEhMNEQ0SCREQCBAUCxUPDhAQDgoTEQsVDgoYDAwREwwOEw4KGQoQFQsQExINEBQNDxgJFBANEBENDQ8UBxMTChUQDREODw8TEwkbDg4TDQsQDBAKEgkMGAcNEwwOEQwQDRcKFRUMExULERESEBESCBQPCBIQBxEMEAsVDw0VDAgXDA0UDg4NFQwNFAoMFgYPEBANERINEBYKFBMHEw4QDhQRDA8SBxcODhYSDxMVEgsWDQgXCg8TDwwREQ0JFwgPFAsRFA4QERIMEBYGExIMERILEA8SCBMPBhMOChIODBAPEQsZDA0ZEQ4ZEBUREwwNFAgQFQkOEwkQDBMKERAHEhYJFxINDg4SDBMPChURCBkPEA4SDQwSDwoWCg4WDQ8PEgwPFQ0OFwkXFA4PEhANEBUJExIJFQ8NEBINDBETCBgPDRQNCxENDQ0UDgoXChATDAsRDA8PFwoRFgsRFA0TEA4PERQKFhEIERIMFQ0RDRUQDhgPCRUPDhQOEQwUDBEWCwkUBg4PDw4PEwwRFAkSFQgSDxENEhENExMIFw4LFBEQDxQSDhQPCRgJDxMQDA8SEAwXCw8VCxMUEBAUFA0NFgcUEAoQEQsPDw8HERAGEwwLExANExEQCRcMCxUODRUNERESDQwWCA8WDA8UDBMPEgkREwcRFAcTEg8SDhEKFQ8KFRIJFg0QDg8MChELCRYLCxYMEA4TDhAUDxEaCRUWDhAPEQwPEgkRFAgXEAwOEg8NEBEHFg0LFgwLEBANDBMPChkKEBQLDBEMDAwVCQ4UCRERCQ8QDQ4QFwkXFQ4VEgwVDxANFBEKGBALFA4MEgsQDRUMDRcMCxYKDxANDw8UCxMWCg8VCBEOEA0REQsTEgYUEAkRDhAOFBAOFg8JGgwPFBIREBURDxcLDhcHDxEPDA8RAwcWExcNBw4ODxAQFRAPEw4UDwwSDA8QEhQMFA8MEg8REwsPDxAQDRYODRELERINEhATDw8VCxATDRIMDxINEQ8PEgoSEQwQDRMTDhAMERIKEw8OEQ4TDgwRDBQODhUOEBIPEQ8REg4TDA8UCRESDRALEg8MEQsUEQoWEBARDxcPFRELEg0PFwsNCw0SCBMPDBQNEhMNEQ8SDwwUDhATCxQODREOEgwOFQsQEAwUCxAQDA8KEBIMFRANEAwRERASDBINCxYOERAMEQwNEQ4VCg8VChMRDxEKDg0OEwsVEwoTEBIUDhQMDxALFQ0MFAwPDAsTDRMQDxMKEBQLEg8SEQsUDhEUCxIPCxIOFA8NEwwQEAkSDAsQCxAMEhQLEREPFwsSEg8SDRMPChQMDRAJEg4QEQ8UDg4WChANDRUNDw8QEwwREwoTDA8QDBIQDxAKFQ8NFAwOEA0TDhEQDBYLERQNExAOEwwTDhAUCRMTDRIPERINEwsRDwsWEAwUDxINDRELEg0MEwwQFQ0RCxERDhUOERYMFBIPEQ0TCwoPCREQCxQLDQ8QFA0SFA0VEBEXDhIQEBALEhAKEwoQDwoRDxAODBUNEBcNExAQFQ8QEBEXCxISDBMPEBEKDgwREAkVDw4TDRETEBcQFRAQGA0OEw4SDAwPCxMMDxEIEBINEgwTDw4TDBIQChMNCg8NFA0QEQ0UDw0WDBAQDhAKEhIOEwoOEwgRDg8PDBQODRQLFBALEw4REBAVDBATChMLDhQNEA4QFAsWEQwTDBISDREQExAJFQwPEwwRDQwTDxMMDxUJEBANEw4REgwRChMRCBIPDRINExAPEgsSCgoUDQ0QCxMLDw8MEwwPFAoREhATChENDhEKEhIJFA8QEA0VDQ4QCxUPDRcNEQ8QEwsSEg4VChEUDhMOEQ8KEw0NEwsUDwsQDxEODRUKERINFg4QEw8QCxEUChQPDRIMEREMDwoTDgoVDRASDBIODhIOFQsPFg0REA0TDBAPDRMMFBMJEg8OEQoSDQ8QCxQPDBcPEA8OFQ8TEQ8WDQ8VAwwTGBQIDg0PFQ0RFQ0QEhMQEBMNDBMMFxMPEg8PDhMVDA8QDBILDhMRDg0PEQoUEA8SDRATDhAQFA4KFAwPEhEQEQ0SERQLEBYOEBAMEhIQEREQChQSChASChELERETDw4TDQsVEQ4SDREODw0QEgwMFAkOEhARDg4PEBUNFBcMFBIQDRETEg4PBhUOCxIODQ0QEAwQEA4XCxATDw4PERALFAwPEQoREwwNDg8NDxYIDw0MEhALExERCRIVDRYPDRAODRQQEAsVDwwTERAVDBANDQ8PFQoMEQwNEQwTDg8LDw8LEhYKEA4NEg4QDhMQCxMRChYQEQwODg4TEA0UCwsVDhIRExAPEA4QFwsREgoMDw8ODRELDw8JFhINDxIQEhIWDRUODRUMCxIQDgwODgkVDBARCg0TDQ8OFQwOEwsQEw4TEgwPERULFBUPEhELFRAQEBEPChQQChANDBELEA4SDQ4SDAoVDhMTEBMSFA4TFAsQFgoRDxEREA4MERIKFRIMExEQDhAREBMPCRUMDxMRDw8PEA0SDBAWCg4QDg4REg8NEwwVEgwSEgwODhENEBILEw4NExAMEhESChIODRUPDxMMDhMSEA0WDhATDxIWDhQQDw0SFg0PEQoQDwsQDQ4KEA0KEhMMFA0PERERERUPDRYQDRUOEg8ODRATDg8WCg8RDA8PERAQDwsRFAkTEA0ODw8PEBIMEwwIFBEPEQ8ODRARDRUKDhQMDBIREg4SDQ8UDBMTCw8SDQ0NEwsQDwkREAwVEQ4OEhMMExEOEw0KEQsQDxMNChEODRIMEBIMDw8TDRAVDQwSDBQQDg8REAwREgkREgwQDBAREw8NExEKFg4NEQ8QDg4ODxQMChMIDg8ODQ4ODw0RCBEUCw8PDQ8QEg8QEQoVDwwTEw8QDxENExEOFQ0NFRAOERMTDRQMEBUOEhQKDg8SDg8TDRAQDBISDBMQEAoQEg0SEQoTDAwRERENEw4LExEOEwsQEBANDxQODhUNDxMQFRIQDxISDhAVCxIQDxAPEBESEAkREAoUEA8PDg8QEBANFgwMEg8QEhAQDhAODxULEhQODhERExAUDRERDBUTDBIREA4PEg4VDw0SDgwUERANEQ8LEQwOFAwOEQsODhQODREMEBIMCwgSGBgOCA4QDxIOEBYPEhQTEA0QDQ0UEBQRDQ4PEREREwsNEQwREBEUDw4LEBILDxAMEA0QEA4QDRELChMPDhQOEA4PEQ8SDA8VCw4SEBUPDQ4OEQ8UEwYRDw8QDBISEBIMEQ8MGA8ODg0SDQ4RDBQKDRMKDhAQEAkQEBAUDBUUDhAPDxAOFw0NDg0VDgsRDw8PEBQNFBEQEw0PFA8RDRIOChENDA0JDxAJDw0TDQ8TDQ4NChMNDhEODwsQFA4UEQ0SDBQVEhENFBIJFBAUEgsPCw8RERQKCBQMEhARFA4QEREUDBQVCxIPEBIOEQ4ODgcTEA4SDg0ODRQNEA4NEwoNFBEREA4RCxQRExQKEBENEg8TEQ0TDhAPDRcTDBENEw0REwwODAkQCw8RDA8IERAOFBAPEwsUEhAPDhYPCxEOFBQOFQ0PDxMUDREWDBIOEBMNDw4ODgoSEAkRDBEQDBAQExILFAwPFA8RDg4TDxAODxYKEBALDw8REwwQDBETDBQRDhIQEhAPFhATDQ4VEA8UEBIMEBIOEw4REgkMDw0RCxINDBAMEBALExANDQ4UDxARCw8NDBQNEBAREAsSExAUDQ8SDRQTFRAOFREOFA8VEQ4RDxAQEBQKDA8KEQwPEQ0NCw4RChMQDA4MEBENEA4RDgoUDg8SEBIODhMQFA0PFAwQEhASDhEQCg8KExILDw8NEA0SDxARDBEMDRYSDw4MEgwREA4SDA4SCQ4PEQ8JDw0OEw8TEgsSEBENDxQPDxENFBEQFA8QDhIUDRIUDxMKDxAOEA4PDQkUEBARDBMPDA8PEg8NEwkNDg4SCwsODBALERQMEw8ODw4UFBARDBURDhQQEBEOEg0OEhAVCgwQDA4PDhEKEA8QEA0TEwsPDxATDxUQEBAPFBAMFBAQDA0TEBIQDRALDhUOEQ8VEg0SERIVDhMRDBISFA8NEw4ODwsUDw8QDg4NEBMLDgwNEQwQEQ8QDRAPCxQQEhAMEhIQERAUDQ0SDRAREhQPDhISFg4UFA8SERETDxADChQVFQkJDQsQDwwXDg0REBIMCw8LFA4SEwwQDhATERMRChALExENEwwMDQwVDAwREBMODRcOEhAPEgoVEAwRDw8UCxMPEQ8LFA4LEgwUEggREBIQDxUJDBEKFg0QFREPDhAUChMRCxILEhIOEA4QDwYWDg8SDRQPDRUQFQ4QGQwREg4TDA4RBw8FFBAHEA4MEAoTEA4RChYQEBcQDhEOFwwQDw0SCAsUCg8PDhMKFhAREgwTFAgTEBAODRQMDxEMFQ0JFQ8QCw8TDRIUDxcIDRENEQ4SDgcRDg4UChMPDBITFQ8MFwsREQwUDQ0QDxEKERcJEA4PEgwQEw8UDRcQChURExEJDxAPEgsWCQsRCQwNCxIKDQ4PFQsUFQoSExIWDRcQEg8JExEJEQoNDQ0WDhIODRYODhkPFAwSFA4SDg4TBxETDBEOFA4MEgwNEQoWDgsQEBINDRIJEA4NFw4SExIRDBIWDBQLEBIKEhMPEAwUDgoUDBIPDRMREBMOFQkQFAwRDQ0SDREREBMJFBALExETFAoTDxIPCxQKCRENEg8NFAsQDBEVDBAVDRUPFBQOEw0SEQgTEw0TCxEMEBMOEAwJFQoLEA4SCg4PDBMRExcJEhISEg8UEQoRCxERChQODAwOFA8PFQsTDQ8WERAQDxEIEhQOFAsQEg4SEhERCxYNDBENEg4HDwsODQwVCQ4QDBEODxcPEw0TFAwVEwwQCxAQChEMEgsIEg4NEwwTDA8TEBUOEBcLDxMPFQwSEAwQDRMUBxMPDQ4LEw4NEAsRDAgWDhAPEBQOERUPFw0RFQsQEBIRChAOChEIExAKEA8QEA8YDg8RCxQODhMPDw0PFAgRDw4SCg0TDRENEQ0GEgwMDwwSEAoSDxYPEBcOEBQQFxARFA4RCRIUCxAQDBAKEhEPDwwSDgoVEhISDhUNERIRFAwMFgwQDxASCw4NCxAKERMIDw0RDwwSEA4RCxYRDxcSEw8QFQ4SEw8VCg4SDg4OEBEGEQ8QFAkEDBQYFA4NDREQEA8TEw8QEg8PDQ4ODxASERAODxEPEg8RDQ4PEBAQEBEODg4REQ8PEhAQDhERDxAQDw0PDxAOEQ0SEBAREQ0OERIPEBAQEwwNEhAOEBAOChEOExAOERMOERARDxATDhANDxEPDRAOEQ0REAwRERIRCxAREQ4PFREPEA8OEA4SDQ0LERINDhEPEA8QEQ8PDRAODhASDhAPEg8PDhEQDQ4SEAsPDxANDw0PDg4PFA4QEhEPDhASEQ8ODxALEhMODA4PEA4SDhMPDhEPEBESDwoLEBAUDxESDw4UExAOEw8OEA4SEAwNEA0LDBIOEBEQDw8MEhEODhESDRITEhEPDRENDhEUDgwREA4QDRAOCw0PEA0RFA8MEQ4UEBEQEQ4OEhMNEBAODwwREBAODxEQCxQQDwwPERAPERESDw4VDg4PEQ8ODxENEAwSEgwNDw4ODxIQDxENFBAPEBIPDw4SDREQEhINDhQRDxAQEQ0SEBAODRASCw4PEQ4OEg4ODw4SEQ0SEREMEhMRERQQEg0QExEODBENCg4PDA8KEA0ODRETEA8VERESEhUSEhESEA0PEwsODQ8MDQ4REA8MEhAMExMTDxESExARDxUNDhEQDhASEg0NDQ4RCxASDg0RERMRFRARDw8UEgwPEA8NDRIOEQ8QEA0MFBEQDBAODA4ODxENDxAMDQ8WEBARERASDxQQDQwPDQgOEg0NDQwRDQ8PEg4OEhINEhETEA0PERIPERMPCxMPEQ0PEBANDhAUDRETDg0OERAODhAREAsTEg8PEQ8ODBIREQ0NEw4MEBEPDg8SDRANEhMNDRIPDw8TEQ0QDRANCw8SDA0NEQ0QERAQDQ0SDw4REhALEBAPDw8PEgsQERIPEBMQDA8PEREMERAPDBIUDg0TDhENEBMRDw8TEQwREw4QDREPDg0SEQ4LFA8NERESEA8QERANEBUMDhAQDQ8PEg4ODBIRDBESDw4PERANEQ8SDAwSEg0QEBENDxEQEg4QEw0MERAPDBEODg4PERIMERIQDQ8UEREREBIQDhYPBAsZGw8KDg4PDw8RExAPFhAOEBELDhESFBEOERANERYRDA4QDw8QDxUOCw4QDg4RDw4QEBASDRATEQwPEw8NExEOEQ4SEw4MEhENDxINEhMPEBIOExQQCA8RCxIQDxEQDhMPDQ0VEAwSDw4RDRAPDgwNEgoMEw8OEQ0REBMPFRQOEhQMEBIQDwwNCxMMCxIQCxIPDg0REA8QDhAUDA0TEBAOEQwODw4QEwkPEA4NEhELDxANEBALFRALDBQRDxMSDBEOEBYRDhAQDA0TEg8VDA4NDRAVEA0MEAsPFQ8RDgwPEQ4QEhEHEBAMDxIOEg4ODBIPDRYPCxARDxMPEQ4RCxAVEA8WEA0OEBITEwwPDwkNEwwPDxEMEA8OExIKExMQFRUUDhIODhAODBULCw4PDA8RDQwPCw4TCxESEQ0QEA4PFA0TEQ0RFA8OFBMMDhEMExAPEQ8JDxAPChINDRIQEBMQERMRDQ0VDA8PDQ4SDREQDwsQEgwRExETExATEREOFA4KERMMExISERANDRENDxUQDRMOEA4RDhEPCQ0TDBIUEA4OEA4REQ8TEwsTEQ8OEQ4MDQ8OFQ8OFQ8NDhIOEBEQDRMMEhUQDRIQDA4TDxIVDRERDxAUDwwNEQoQDw0QDwsPDw0PFRMMEg8QFBIQEw8ODxQNDxQODA8MDxEPDxATCxETDxAUDhEPDw8SEAwTEQoPEAwPDg8MEAsMEg8KEg0LDhAPDxEODxIMDhYODw4PCw8REBERChESDBATEQ8REQ4SFA4XEA0RFA8PEhAMEQ0LEQwPEhALDxEQDhUNEBAMDhMODhEQCQ0RCxAQDRARDRETEgwTDwsQEQ4SDwwPEA0MEw0NEhANEg4REREMDxILDhQPEBIODw4QDRQQCw8SCxISEA4ODQ0RDgwTEQsSEA8QExAQEQ4OFg8QFBEODxEPDxENDhEJDxIPDREQDg4SDRMSDBIQDA8SEA4QEAsSDg4TEQ0RDwwNFBAOEg0PEw8QFBEOEBUNEhUREhMNERIQDxISChERDRARDBEODQwTDw4TEQwSDw8SEBAQEwwPFQ8OFA0ODg8OEhEOEBIKDxMOEREQDRERERQTDBQRDhARERATDw4MAA4dGQ0JDAoOEg4QFQwOFA8QEg8KDRIPFRMOEQ8MEBMRDRAQCxAPDxUPDg4PDw0SDw8TDw4SDBAREQwNEwwOFxAQEQwREA8MEhQLDhAKFBEMDxANDxMSCRMPDBQODhITEBEPDQsXDQ4TCw4PDQ8PEQwOFgkOFA0REA8SEBQKFBILFBELEQ8RDQ8QCxQLCxMPDBEMDw8VEA8UDRAUDA8SEA8OEwkOEQoQEwoQDw4MEhMNExEJEQ8MFRANDREODhURDBYOEBQQEBETDgwTDg8WCQ4NDA4REQwMEgcQEw0VFRASExMOExMJFA4KEA8OERAPCRMNCxUODRMQDw8PDg4XCw8UCw4UDRAPEAwQFQsSEQkREgwREREMEg4KFRIKFQ8OEREPDBQODRQMDRULDw4QDA4SDQ4VCxIUDBERFA4REgwSFgsVEg8REQ8OFBMKEQwJEwsNDg0LDBANCxcLDhIMDxMSEREUDhEYDBQUDRATDw4PEwkREQgQEAwREQ8PERILFxAPFhAMExESEBQNCxUMDRQMDxMODQ0SCxITCg8UCxIRDw8REgwSEgwVEwsSDxAOEw4KEQ4IFAwMEg8ODRIOEBcODxcLERQREBMTDQ4TCREUChAPDA0REQ0QEQcTDgwSEQ4QERENFRAMFg0OEhAPExMPDBULEBYNDxMMDhARDA8UCBERChETDREPDwkREAsUEQsSDgsPEBALEgsKEw0MFA0PDxAOEBUNEBYMDxUNERARCxARCxIVChMQCw8QEQ4TEAsUEQsXEBASEg4OEhEOFwsLEw0PEA8MDREMCxQJEhILDRAPDxEUChESChQQDBERDQwQEgoWDwsSDgwSDxAPFA8LFg0QFQ4PEQ0PDxQLDxMKDhEKEREODQ4SCxQTCxISCxMQEBAUEQwVDwsXEQ4SDg8OFA0PFA0LFAoPEhEPEAoEERkWEA4KEA4SDhIVDhATDhIQDQ0OEQ4VEg4SEAsUEBAODw8OEg4OFg0PEA0RDxAPEBIODxQKEQ8QDg4PDg8VDRESCxUQDw8REhAQEQkWDgwSEA0QEBEKEg8MFQsQFREPEg4RDRYNEBIKEhMLEQ8QDg0TChETDRIPDBUPFAwUEw4UEAsSDhARDQ4KFQwMEg4NFQwSDxAPEBQMERULDxANEw8SDhAOChAUCRMNDhAQEA4QDwsSDwsXDg8OEBARERANFAkPFQ0PEREQDxEOEBYIExANDxANDg0SCxEQCxUQDBEQEBAQEgsVDg8TDQwTDQ8KEAwMFQwPEgwPEw0SEBYMERMNEhQLExEPDxETChMSCxEPCRMMDw0SDgwUDwkVDRAVDhAOEg0PEwwNFgkRDw4PERENEBUKERIIEQ0QDxAODhEUChgQDhMQDg8REg8UDgsXCw4QDg0PDhAMFQoRFAsQEw4QDxAODxQKFREMExQMEhAUDhMRCxMNChMODBEOEAoUDg8UDgwVDBMSEw8OFg0PEwwREwoSDhALERAJDhEIFA4NEQ4PDRQQDBQTDBcNEhISDxASDgoWDA4UDBAODw4REQwOFggTEQ4SExASEBINFhULFQ8OEREPDgwPCRQLCxMODRIOEQ8UEQ4XDBIVDg4UDhALEgsQEgoREgoSEg4NDhMKFBALExAJFA0ODBMQDBQQDhYODhQMDw0TCw0TDg0UCBEPDA0PEgsQFAoQFAoUDQ8PExENExULFxEMEQ0QERINDBQQCxkMDxEPDxAPDw8XCg8WChARDg8QEA8PFAgVEgoPEQwPDhEMERAKFw4MFBENEQ8SDBUMDRMLDBQLDQ8RDwwTChAUCxATCREQEgoQEgoQEAgTEAwSDxALFRIMEhAKFgsOERIODhQNChUNDhQLEhERDBEUDg4WCRITDxQRDw8SEwoSFQgUDw4REQ8QEA8IFg4LFQ0NEA4ODQ8MChcIDRQPDxIOEA0UDBEVCRMVDA8SEBEPFAoUEQsVEgoUEBAMEBAKFQ0LFA0LFg4QDBUODxUOEBcLERIMDg8TCg8TCxIUCRQQDg0SEAsTFAsUDw0WDw8PFA4NFRELGA4PEgwNEBENDRYMDhgFCBMXGRAJCg4WDBATDw4QDxEPDg4OEAsWFA4SDw0QERMQEg4NFA4NFBIODwwQDhIMEBMMDhQODxAREAwRDRAQDxERCxAREQ0PEw8RDwsSEQ4RERENEhEODg8NFA0NEhMQDxMODRIREBMMDxEQDBIRDQwTDA4PDxERDA0SEQ0PFAwTEQ8PEA0TEQ4JEhAMExAQEA4OEA4NCxQLDhEPDREPEg8RDhESChATEA0PDA8OEQwRDQoREwsREREMDg8OFA8PEg8KFBASDREODhAOEBYPDxIMDg4UDg8ODQ8TCxQRDg0REAwPEg0QDwwTDw4OEw4OEBILFA4REAwMEBEPDxMODBMOExEQDxQODQ8WDhESDA0PDg8QDQ4SEQkUFBAPEQwREBIQFQ0MEw8NERANEA0PDxUNEhMNDBQODw0ODxEQDBEQDBAUDBAPEw4RDxASEAoTEA0QEg8MEg8PEA0LFQ4QEBMOEhMRDRALERUMERIRDRIRDw4TDRINDxIVDg4QEAsREAwSDxAQDwoREhALFA0PERARFREQEhEMDxcNDw4MDhMNEA8PCRIRDBIUDxEQDxISEg8XDQwSEgwSEBANDgsOEg0OFA0MExESDxIMEhANEhgOEhIPDRASDxEODBEQCBMPDgwQCwwPExAVDQ0UEQ8RFA8PERAOFA0TEQwIDw8ODxMMDhAMEQ8MDhMMCw8VDRYSEBAPDBMRDw0TDwoUDw8PDQsQCw0NFAoOEg4MEQ0QEQ4ODxMMFRUNDRIOEw4RDhMODBIQChISDg8OEQ8UDhETDwoTDQ4QExAODw4REwwOFQsODxIMEREQDhAIEhAMDhEODBERDhARDBUMDBAUDQ8REAoSDQ4SDA4SDgsSEw8LEwsREA8QEw0QEhMKEBMNEQ8OEBMOExIQCRUQDBASDhMNDhESDw8WDQ0TEQ8TDxIQEQoREg0PFQ0PERAREBANEg4KEBQLEhAPCg8ODxMPDBQQDBMREA8SDA4ODw8WCw4SDw0PEQ8OEQ4QEwwUFRANExAQERUNEw8OExENERQQDBASDRYPEwsDDhkYDgkPCw0SDREWDQ8UDw8QEwkQEw8UEg0SEA8PEhEIEBALEA4PEw0ODBMODBIPDBMOERIOEQ4TCg4UDAwXDBAQEBEREAoRFAoREgoTDw4QExAPExEHFw8MEhARExMQDxIPCxgKDQ8ODxAOEAsTCQ8TChEUDw4PERMSFgoWEQ0UEQoPEBQKDw0KFwsLEQ0MEhERCRUNDxMNERYMDg8TDg8VCQ4PCg4RBxEOEQoTEQsSEgsTDw4UEA8MFhALEREMFgoQDw8NEBQODRcOEBULEQ4RDREQCwwWCBMSDhERDxATFAsTEgcWEBAODwwPEBEHFAoMFQ0MEBARDxMQDhgKEhUNDRMODwwUCxERBhAQCRASDQ0OEwoVEQ0VEgoWERMRFhEMFQ0MEgsLEwoOCxQLDhMNDBQKExIOEBAVDRITDBEUCxUPEg8TDwwTFAkTDQwUDxAOEA0OEw4GFAkQEw8PEhIRDhUJDhYLEA8ODhIRDw4TBhQSDBITDxIQEg4TEQgVDQwSDgoQEBMLFAwOFw8PFg4RExMRDhYLEhAHDhMLEg4RChASCxIRChUTDRQREgsTDg0TEAoVCw8REQ0MEw4OFQsNFQwUEhMNEhQNDRYLFBIMEA4PDhIRCQ8SCBUNDxAQDQ8QEQsXDwoTDRETEQ8QEQ4LFwoRFA4NERATERQLDxUKFBIMDxAODgsQBxQPCRMQCxIQDw4SEgsUCw4XDwsSDBAMEwsLEAkOFAkQEg4PDRMMExQNEhMJFRERDxISCxIRChUQCxMLDg0UDgoRDwsXCw8SDxAREw4PFw8PFgsTEA4NEA8MDhIFEBALEQ0NDhAQDRQUCRcODRIQDxEODwwWDQwVCg4SDg0ODg8NFAcPEgsPEQsQDhIOERMLFhMLExMOExATDBMPDBQNChQNDA4PEA0VDQ0UDQ8WCxIRFA8QFA8RFgoREgwTERELEBELDxAIFA0NDw8ODRMQCRMPDRYNEBITDxERBgcYFRUNCg4PEBAPFA8OEw8SERAPDRAQExYMExANEhMREQ4RDg8QDBYQDBAMDg8OEA0RDw4UDA8TDxENEBANExAQEw0SEw0PDhMQDxILERMLERANERASDA4SDBQPDRQQEBIQEA0SEgwUDQ8TCw8QDg8MEg0LEwwREQsSDxEPDxYOExQLERAPFA0PCxARCRMQDRQQDxENEQ4SDw0VDg4TDRMQEBANEQ0PFQsOEQsRDhANDBAKDxEKExEMDw0REBASCxIOCxUQERMPEAwQEg4XDQ4SCxETEBAMDwwMFAwSEgsQDw8RDhMKDxELEg8NFA8QDg0RCxURDRINDhIMDw0QDwsUDg8VDRERDhMQFRAPFQwQEgsQDQ4QDQ8KEBMLEREMFg8TERASDBIPCxYODBALEA4PDgsSDQ0VCxAPDhIPEQ4NFAwRFAwVERAPDhMPEBIJFRANEw4NDw8RCxEQCxYNDxINERAPEAoTDA4TChATDREPEREPFQsREw0UEQwSDxIMDxEKFBENEw4QExASDBMRDRUPDxUNEQ8PEQ8VDAsSCxATCxENDw4PEwwQEwoTEA4TEBMPEBIMExAKFQ8REA4RDxMRDBUMDRUNEhEQEQ0RDhAXDBISDRQTERANEgwQEQcRDw0RDQ0NDxMLEg8LFA4OEg4RDhEQDBUOEBQMEBMPEg4UDg4TCxATDBMQDQ8OEwwREwwTDwsSDREPDw8JERALEwwMEQsPDRAPDBQMCxMLERANEA0QDxAWDREUCxMPEBMREQwPEwsWEQwTDhAQDxIPFBAJFAwOEw4QDQ0PCxINDhQKDhANEhASEA0TCxISChEQDQ8MEQ0QEgkRDQsTDg4RDxMNExANFg8OEwsREhIRCxINDRMKDxMLEg4PDg8VDA4RCRIRDRMPEQ0PEAoSEgsTCw4SEBIPEhALFg8OFQ8UEQ8QDhMPDhYLERMNEg8QEA4QCRAUChMOCg8NEA8OEAkTDgkUDw8SDQ4NERINFAsNFA0QEQ4SDxMPDRUNExULEREQEQ4UDREUDRMSDBUQEA4OEgwTEAwUDg0TDREPEg8KEg4OFQsPEQ0PDhMOEBYNDxMMFhEQEQ8SDhIUChQSDBQNDxIREQ0SEAsWDw4SDRAPDw8NFQ0NCgMRFxUNCgwNDhILEhQLEREOEQ8RDBASDhYRDhMQDxMREwwSDw0TDQ8VDQ8NEBANEg0PFA0SEgsSDxMLDxMLDxMLExAOEg4OCxIUDBAPChcODhEREA8UDwcUDQ8UCxAREBAPEg4NFwsREA0SEA4PDhIJERQHEQ8NEg0QERETCRYQDRMODQ8LEQwQDgwXCg4SDRASDhMNFA0RFQ0RFAoQEBEQDhMKEBAKFBIJEQwQCxISDBMOCRMMDRUODwoSEA4VDg0VCRESDw8PFA4OFAwSEwkTDQ8PEhILDxMIFQ8OFhAQERMSDBURCRULDxENDxESDwoWCw4VDBEQDRAPEQ0OFgkREgsREQ0RDREKEhIGEg8LExAPEQ8UDhYPDRgPCxUOFBAQDgsTCQ4UCA0UCxIOFA8SFAsRFAgUEQ0ODRINEhEKEhAJFw4QEBIQDBISDBUKDBULEREQDQ0UDw0VCRQUDhIREA0OFQsQFAoUDg0TEhAMDxMIFRAMEw4OEw4PDhQQChcMDxUODxAMEQ8VCw8WChATDBIREBIPEgkVFAoSEgwVDhENEBALFQ4JFQ4NEw4SDRINDRUNDBYJEBIREQwRDRAVCxEUCBMQEQ4QEg0QEwoYEg0VEBAPExMMERELFwoNEg4PDxEPCxYNDRQJEhIMDQ8RDQwWCBESDBMQDBEQEgoSFAgUDwwSDg4TDhAJFg8LFQ4MEwwPDw8PDBYJDRYNEBMMEw8TDhAUChIVCBAPDBALEAoREAoUEQgWDxAODxIOFA8MFw0NFwwPDhIPDRINDhYHEBILEBASDQ4UDBETCBYQDRAREA0QFAgTDgsVCwwREA4LERAIFgoOEQsPEw4QDhgPDxgLExQOExENEA8VBxASCREPCxMOEA8QEQgWEQsUDw4UDRIOEw4MFwwLFg0REAwRDRMLDhQJDxUIEg4REQ8SDBMUCRYTCxUQEg8REg4SDwgXDA0SDwkHEhYTEQsMEgwSEBITDxIREBMNEQ0NEhESDxARDQ8TDhMMDhEODw8REwsSDg4SDRARDhEPEhAMFQ0QDg4QDw0UDhEODxQNDw8PFA8PEQ4UDRAQDRERDhEJEg4QEQwSEA4TDw4TDRYNEQ4PEg4OEwsRDw4RChEPEBIMEBMNFQ4UEBASDg0SDRUNDBEMEw0QEA4QEg0UCxEQDxAQEBALEA4QEwwRDg4PDxARCxMLEQ4PEQ4PEA0PDQ8UDBINEBIQEBAMEgsUEA4SDw8QDBIQDxMMFAoQEg8QEAoSChEPDxIMERINEg4PEgsUDhEQDhISDRMKEQ4PEg0QDw4SDQ4UDBMMEhEPExEOFAwTEQ8SDRIODRANDhEKEgsODg8SEA0UDRQSDxUNEg8QEA4REgkTCg8PDhAODRAMFA8OEwsSDg4REBASDRULEhEPEQ8PEwwQDg8TChINDBAODxELEwwTEA8UDw8UDREPDxMLEwwPEg4QEwsVDRMRDhIOEBELEhAOEwwTDRASDhARDBUMEBAPEw0PEAwSDw4UChQQEhAOEBAMFAsQDwwTDhAPDhIODxMLFQ4REQ8QEQ8VCxMRDhMNEhEPEQ8PEgoVDBARDxAQDBMOFBAOFAwTEw8REA4UCxIKEBAMDw8KEQ0REA0SDRUQDhMQDhQMFA0SEQ8RDg4VDhEQDRMMEg4PEA4PEggSDA8PDRAODxINEQ8MFAwQDQ8RDw8RCxQMEBENEQ8QEAsREA4TCREODhAQERINFQwQEA0UEA8QDhIRERUKFA8QEQ4PFA4SCxAPCxMNDhANERANEwwVDQ4SDhASDBMMEBEPEwsQEQ0REQ4UCxILDg8MERAKEgwPEAwTDRIPDRENDRYNFA0QEQ4QDgwSCg8QChIOFBAOEQ8PFQsWDxASDxEPDhQMEQ8LFQ0SEA4QDg8SChQNERIMEREQEg4RDwwVDBIQDhIPDBAKEwsPEQsREA8TDQ8PDBIKExAPEg4NEgwUDhAQDRQPDxMOEREMEwsUEBESDQ8UDRQODxANEg4QEQ0TEgsTCxIPDxAOERMMFQwPEg0RCw8QDhIQDBUKEw8PEhASEg0VDxQUDRQOEBEQEg8NFQsSDQ0SDw8QDBINEhILEw0QEg0QEQ8UChQNDxMOEBALEg4QEA0VDBAODAoHDhsUEAkOEQwUEBAVDREUEBQOEQsNEhAREwwQDw8SEBINDhELDxIQFg0QDg8RDQ4RCxMOEBINEw4RDQwRDwwXDRERDxEODxAPFQwOEgwWEQ0PDg8QDhIIEw4LEQwPEg4QDA4RCxYNDhANDw8LEgsTDAwTDBETDhMOEBMOFg0UEw8RDwsTDBMMDA8MExAMEg8PEgwTDBQSDxEPDRQLEA0ODwwRDQ4RDA8UChMLEA0PEQ4OEgkRDgwSDBAPEhIOExUOGA0SEhASERETCxQPDxIJEA0NDw8REQsUCRISDxMRDxIOFA8PEggSDQwQDg4RDhQKEw8NEw8NEg0RDg8TDRcNDxIPEBUMEgsSDw8TCg4SDBEPDRMOFQ0QEQ4TEwsWDRIPDRAMEA4JEAwNFAoSDBAQDhEPDBYLExIOEw8TEQ8TDxEWDBYQEhEPDw8PFQoRDQsUDhAODA4NEBIJFgwREg4PEQ8TCxINDhQMEBAOEA8NEAsWCxERDRESDhQNEQ8QFAwVEhAUDwwSDRUMEg8NEw8NFAwRDw0RDBQOEBMNDxQLEwwQDg4RDQ8UDRIPChELEg0PEA0REwsVDRESDxEOEhMQFhAOFQsSDxAREBERDBUMEhELDw0ODw4SDw4TCBINDhIPDQ8MEwwTEAsSDA0QDQ8REBIJEwwPEg0OEAwSDxMREBUMEBEOExIPEwsSCxERCg8PCxELDxEQFAwRDQwUEA4UDBMOERAOEg4LEgoQEw8TDREODxINDxQJFA4OEA8SDw4RDBMTDhcPEhAPEA4PEgoSCQwRDRAPDQ8LEA4NFQwTEA0QEBARDBMLEBINExEPEw4QDg8VDBQPDhIPDxMNEgwSEA0UDxAVDQ8QDRIMEwwOEg0NEQoRDA0NCxEOEhMMEBANFAwSDxAQDRESDRUPDxAMEg8TERAUEQ0VDRQREREOERIQFg0QEgwSDhAQEBMQDRMKFA8NDwwNDg0RDBEQCxILDxIRERAPEw0WDxATDRARDREQExENEwsSEg8REQ4TDhMNERIMEA4LEg8QEg0RDBMRDRIQDhMLEA8REg4RDAsSDhASDRMNBAgVHRULDQkOERERFRINEhMOEBELDhEQEhQREQ8PDBURDw4NDQ8QDRAQDAwPDQwODxESDw4REQ4QEQ4OEg4MDxIOEhAOEREOEBMPDxIQDxMNDhURDhERDA0SDBESDxEWEBEUDw0OEgoPDgsPDgsPDg0NEg8KEQ8PEw8OERIPERYPEBUPDhENERAQDBIPChETDQ8RDhAQDw0TEg4TEAsSExIQEgwNEAwLEQ0KDgwLDxINEA4KDRMNERYQDxMSDxMTDhAQChEUDw8TDw4REw4VEQwREA4RFA8MDg0NEw0PEw4OExANDRINDxMMDxIODhEOCg0QCxERDRETDRAREA8VEQ4VFBEUEQwREA0OEgwLEQ0MEw0NEQ8OERIMERQNDxUOEhIPDhEPDBERCQ4NCQ8PDg4PDA0RDwsTDg0PEhETFBERFA8RGBEQEhEOEREODhIKEBAKDREODxAODBARDBQRDA8SDhEREAwQDQwREA4SEA4QEQ4NEw8PEQ0OFRAQERINEBMOERQOEBINERQTDREQCxESDRMQDhASDQ0RDQoQDAsRDg4PEQ0REg4OFhAQExAPEBAOEBALDhEJDxAODQ8NDhIRDhYUDxUVEhMUEhITDw0TDQ4SDgkODQwMDQkMEQwPEg4PExAODhENEhENEREMDxEPDhISDRIPDhQTDhMRDg4UDw8TDw0SDQ4UEAwOEQ0QFA8PEQsODwwLDw4KDhAKDxAMDw0MDhMPDRIRDBIPDhERDxERDQ8VEA0TDQ0PDw0REQ4RFA0SFRAQEhAPExEQEhIMExENDxMQDw8ODBEODBEMCRAQDQ8REA4SDA8TDg0TDg0QEw4PEQwQEQwPEw8QExMOEhEOEREMERAMDxIOCxEODBAPDRIODhASDQ4SDg0RDA4QDg4RDwwREg0PFA8TEw8RExERFBELEhMOEhEPERIPDxIODRQPDREPDhAPDRAQDA4TDA8TDw4QDg8QEAoQEAsPEA0OEA4NDg0MExANEhANExMRERQQERUQERcTDQULFhsVCAwNDBIRDRYSDhISEQwQDgsTEBETEA4NDxEPEw4KEg0PEQ8RDxAMDBMMDQ8OEREPEg8SDhISChMRDRMTDhQQFA4UDQsUDwwSDRAQCwwPEg4OFQoLEgsRDhAQEREPEBQJEhINEQwPDw8RDBETChYQDREQEw8PEg0WEA8YDxEREBEOEhELFAkTEQkOEA8PDRQLDRAIEhANERANDhAVCxMODBEMDBQNDQsPDwwTDA4RCw0UDRMREwsNFA8SFg0TEA4UEhQLEBMMDxINFAwODA4PDRQSBw8NDRUNEg4REBAVDgkWCxAQDRAPEQ4OEggOFQ0UEREQEBEQERQKFRALExMRERARDhAQDRgNDBENDQ8MDwkPCg0TCQ8UDRAREhMOFg0SEQsSEwwRCw8LDhIKDw4MFBANFBAUDBQSDhMSEBcMERIQEA0UCwwVDg0SCRENDgwPEgsNFAkQDgoSDxANERILEBQKFA4REg4RERITDhcQDBQQEg8PEREQDw0WChAUDxARDhIQEw8PEgcSEQwPDw8QCxELExAMFA8LEA4PDQ4QCxMNDxMNDRQOEQ0VEhAVDhEUDRMUDhAPFQwQEg4TEgsUDw8QExIKEBAMEQ0MFAwRDxMQDRMQChILEBELDwwNCQsTCwwUCxMPEBISERASFgwUFQ8UERMREBEPExMKFQ4LDw4PDw0QDBAKCxULDhEPDw4PEQ0TChARChASDQ8NEA4NEQsUDwkQDwwQDRILEBAOFBAQGBAQERITDRYQDxIOEBQLEQ4QDQ0SDQ4TDREOCBEPEQwPDwkOEgsVDg8RDw8PFBILEg8LEw0SEA4NDhEODRcPERQQFBERExITDQ8VChEPDQ4LCw4MDwoRDwgRDg0ODA4ODA8MFA0NFA8OEg8TDxIRDxQNERQODxIPEAwUEBERDBISDBMREA8QFA4SEg8TDwsTDhANERAMEA8MEQoNEAsNDBENDBIPDRELExAOEBATDhEWDBASDxUOEBESEQ8TEwsUDw8SDxITERAPFBAMFA0PDw4REA4PDhIJDhMLDxANEQ0PDw8SCRMRCxETERMQFA8REg8WEA8UEREREhQOEg8QEw0OFA0PDxAPDBEOEREKEBAAChIYEQoMDA0QDg8TDw8REQ8PDwwMEQ4UERARDw4PExIODxAOERARFBIODw4RDBIQEBEQDhIPDxARDgwSDA4REg8TDREQEAwREQ4PEQ0QEAwPERANEhANDhMLEhAREhQQEBIRDRERDRINDQ4PDhAREA0UDA0RDw4QCw0NEQ8RFAoREA0NEA4SDhELEg4LExIPEBAODw8QDRQOEBIQDRQRExATDhASDw8RDQ0RDg8OEwoQDg0OEw0TEg0LERIPExENDw0KEhERDRELDQ8RDhUODxAOEBIVDg0ODgwUDhMREQ8SEQ8QFQ0SEg0REhEPEAwKDBAKFA4PDhENEQ8QDxMPDBQPERIRDBAODw4UDRARDQ0TDg8PDwwOEg0TEg4PEw0UERQOEw8OEQ8MEg4LDw4OCxIMDxAPDRUMDw0RDQ8QDQ4SDhEUDQ8OEAsREA8OEwwVERAQEQ8PERANEhENFA4QEBMOEQ8QDhYOERIPDxIRDhERDw4UCxAODAwQCw4NEAwSEg0REQ4QEhASERIMFA8QEhEMEg0ODhEODhMLDQ8NDBMOEA0SDBMSEBEUDhITERESEw4SDwwPEQoRDQ4LEQ4OEA4MEw4NEhARERMOERIRDxYOExMTERQTERERCw4RCxEPDQsRDg8PEwsTEA4REQ8SEg8MEA4LEwwODg8LEA0ODBMLDhAOEBMPDxEPDw8UCxMSEBATDREQEAsQDQoSEQ0REQ0RDg8MEw0PEQ4MFA8QDxEODxMNERQPDxILDw0QCw8ODA4RCxMRDxAREA4TERIUEgsVDxEREQ0OEA8NFQ8QEw0NDxANEBEODRMKEhAODhEMDA8RDRESCxENDQ4RDA8PEAoUDg4TEA0RDw8RFREOFQ0QEhEQFA4REBQNEhMNDhALDhAOERARChIPDRASCxIOEA8TEA8TDgwRDgwTEBIOEg0REhANBwcWHRQKDQ8LERANFRQMFRMRDxENDBMPEBQODBEPDxETDQsRDQ0TDBMQDg0QEQ0OEA0PEQwTDw8NEQ4LERALExENExAREhMNDxUSDRYOEhQODRMPDg8VCQwUCxEREBETDg4OEwoTEgwQEA0SDg8NEA8HFA8MExEOEAwTDRYNEBcPEBYQERISEQwSCBIRCg8TDBEPEg4QEQwUEw0VEgwPDxELEg0NEQ8IFAsNDxANDBINDhMNDRUKEREPCg8TDw0TCxESDBMTDw0TFA4SFg4XDg0PEA8QEA8IFA8MEgsNDw4NEBQRDBcIDxIPDxEMDg0RBw4TChAPCwwPDhIPEwsWEQwUEw4UDw8QExIPFw4NFBANFA4RDRELDhELDhUJDBEPEg8TDBEQCw8SCBAODgwQEA0REQsSDwwWDxAOFREOEQ8MGA0QFBAPERQODhUMDBMKExIPDRAODQ0WChEPCxEPDhETEAoOEAcUDw8RDw4SDhAOGA8MFQ4PFREREQ0ODBYKEBMNEBUOEhASDxESCBMUDRISDBANEg0UDwwSDgkUDg4ODAwJEQ0PFAwLFAsREBQQEhMOEBYMExMLEA4QCxISDxITChcPDxIUDgwQEgwUEQwVCw4REQ8RExIMFgwQEAsNDwwMDREMDhQJEA4NEBMNEhIVCxQTDBMSDhEPDxIUEwwXDw0TEQ0TDRAOEgwOFQwMEgwNEAwQDRIJEA8JDxQJEA4ODxASDhUQCRIQChQQEgwQDQ4SDwwWDA0UERERFhEPEQ0NFgsTEg8NEhIPEBQLEQ8JFBIQDhEOCg4SCRMLDBEODBMTEQsRDQkVDRISDQwRDg0MFgoNEQwQFA8TEQ8LDxUJExEMEBEMEw8RDBQOChMQDBENDQ8MDgwTCw4VDgsUDREOEA0NEAsQFQsPFA0RDhIOExEOEhQLFxMPEBERDhISDxUQCxcODw4RDQ0RDwwUCw8UCw4QEA0OEw4NEwkRDgoOEQ0LDRILExIMFA4NEhIOERQUCxcQEBQQDxMNDhAVEA4XDQ4SDhATDRAOEwoRFAwPEgsQDw8RERILFBAJEBILEQsPDREPDRQOChQODRQSFBEUDxIVDxAXChAREhAREw4QEQoQEwkSEA8MEBAODxEJEwwKEhAPDxEPDBEPAw0PGBcLCA0ODw0REA8PDxQUDw8SDREQGBIUEw4REREWEw4NDxAMEhMRDw0LEw0PDRMODhARDhIPEBIKDw4QDBMREAwSDhINDhARDg0PEhEQERARDREREQwRDhILFBARDxEPDwwNEhEQCxEMDA0RDBAJDw4PDRARDgwRDw8RERYREw4TDw0PFQwPChEODxAPEA0MEBENExEVDxQRFBETERYLDw8SDwwNDQwJCgsQCRMOEAsQEBENEQ0PDA0SEBAOEQ4MDBIOEwwSEhMPFRMTDREODA8QFRIPDBENEA4VDRAOEhITDxQQDg0OEAwQDg4NDQwRDBANEw0ODhIPFBETEA0QDxMMDw8PCxENEg0QDQ4MDhETDxAUEhMPFBIUEBMSFA0UDxAMDAwKCgwNDgwKEAoNDRMPDw0TEBUPFBQRDxAPDxASEw8QCxMOEBATDA8NFA8SEhISDg4SEhARERQNFRETDxAOEgsODRIODQ4LDA0PDxAKEA4RCxIREQ0QDREOERMSEQ4SEBARFRATDBIOEQ4SEA8LEhAQERATDxANEhAREBUMDw0SDw8NDw0ODBAPCxAPEQwODhEOEQwSCw8RFBERERIPDxERFQ0SERIOEhASDBIOEA4OEhMQDxAQEA8UDhANEA8QCxEODwkODQwODxAQDQ0RDhAMEw4PDhEPFA8UEA8OEBIOERQSDg8NEg0QDRIMDQ8UDxMQEA8NEBASDxAREAsRDRELDQwOCw4NEgwNDwwNDREQEA0QEBQMFBERDhEQEA4TEhMPDRIOEBAUERAOFA4TDxMRDQsQDg8PERAMDwwRDw4OEQoNCxMOEA8PDQ0NERANDw8SChEREhARDhQNEhEUEA4REA0PDxASDRIOEQ0SEhALEg0QDRASEA8OEBANDxMODwsQDhANEQ8PCREODhASEg8OEBMREQ4VDRERFRISEhQREQ4SFBASEg8OEBARDBENEAsNERMPDw4QDA0PDhAMDg8ODBAPEQsQDQ8OEBETDhAQEA8OFRASEBERExAVEhEOEhIRERQTCQEQGxcOCQ0LDRAQEBYMEhIQDg8PCw8SEBEQDRENDhARDgoOEQwRDhARDA8PEA8MEREPFBAUERASEBENEBYNDRYPEA8QEg8OCw8TDBIRDRIODBAPEBASDwgTDQ4SDw8RDxEPEA0NFgwOEQ0REA8SDBIMERQLERMOEg4TExEUDBYRDhQQDRENEgsPDgsTCQsQCw4QDhANEw4OEw8REwkPDhEPDhIMDg8JEREMEg4QDRISDhIQCxMNEBUREQ8SEA4WEQwVDBMREA8PEQ4LFAwPEAkPDA4QDw8KDRIKExAOEhISFBIUDBMRCxUNDhEPDw8OEAsWDQ4TDQ8TEBEOERAOFAoRFQ4QDgoODhQMDhAJDxAKERAODg0RDRMQDhUOChQNEhETEQsPDA0UDQ8SCg8PFBASFA4PFAwWEg8QDhIPEhMOEhMLFQ8SEhEPDBAPCBMNDA8JDAwMDQwRDQwUDBITDxITDw8MEw0SEwkPDw8SEhIQEBMLFhMPFBIPEg8RDhIRDBQMDBQQDhAMDw0TDQ4SCw0SChAQEREPEgsQEQsPEQwUEBIOEBMQExIMFA8OFA8RDBIODBIPDBQMEhIQEREVERAVDBAUCxEODgwOEAwOEwoSDw0REBAQEhILEA8JFA4NDg0OEBESDBQODhUQExQRExITDw4WDBITCw0QDxIPEgsQEgsTEQwQDQ0PDRAKEg4KEQ4LEQsODQ4NCxIODxQNDhIMEQ8TDg8SDRAUDBMRDhAPEw8TFA4TEgsUDg8ODw4LDg4LFQ4OEw0RERMRDhIPDBQLEBENDg4ODg0UDRATDBMPDRAQDw0NEgoTEQ0TDw4SERIPFBILFQ0NEQ0NDwwOChIMDRILDhEMERAQEA4TChARCw8QCxAMEA8REg0SEAsUEQ8UEBMQFBIQFhIPFw4REhISEBMODhMMDxQLEA0PDQ4QDQ0RCRAOCxAPDw4PEAsQEQsUDQ0REAgKExcUEQwOEA8SEBISDxISERQOEA4QERITERAQDg8SDxIODg4ODxAREwwQDQ8QDg8RDxAOEBANEw4RDg8QDw0TDhEODxEOERAQEQ8QEQ8VDhESEBASEBIMEw4PEA0SEg8QDg4RDhQNEQ0NEA8NEw0RDQ4RCxAPDhENDxIOEg0UEBESDw8SDRQOEA8PEgwQEQ8QEg0VDhIPEBAQERMNEg4PEAwQDg8ODQ8QCxIMEg8REA8ODw0RDQ4SCw8NDw8PDw8NEwsTERATERARDhIQExIMEw4REREPEAwSChIPDxMNDhAOEQ0ODwoRCxAQDg8QDRELEg4QEg0REA4REA8RDRILEBAPEREOFQ4REBESDxMRDxMQDhIMEQ0PDA0RDwwTCxIQDhIPEQ0PEA4PEgsSCw8PDw8PDhELEg4NEQ0SEA4PDxASDBUMEREQERARFBATDhATDBIPDg8PDxANEgsRDg0QDw4RDBEPDhEMEg0ODw4NEQ0UDREPDxIQERQOEBAQEw4UDhAQDQ8SDRQPExAQExAREg8TDw0SDRIOEhANDQ8MEw0REA4PDhEQDhENDRALEg8QDg8PDw0TDBIRDxIPERIREg8REwsTDhERDw8QDhIOFRAOEw8SExESEA4RDRMKDw8NDg4LEAwQDg4QCxEQDhERDxMNEw0SEA8SDwwTDxIRDxIOEg8RExAQFA0SDhIQDxEPDhAKDxAOEQwPCw4QDw8RCxIMDg4ODw0PEAsRDw4SCxAODw4PEBEMFA0REA4SEBAQDxQRERYPFBAREhIREg8TChEPDBAODQ8MDg8OEgwUDQ4QDw8SDRIMEA0NEg0PEAwNDg0SDRIMEA8NDxINEg4RDw4TDxQSDhEQDRQPEw0QDw4PDw0UCw4PDBAOEg8MDg0NEwsTDw8ODhAQDhIMEA8MEw8REBARDg8UDRUPEhIOEBISEg0RDwwTDRIREBERDxANFg4QEQ0PDw0RDQ4MDBAIEBAPEA4NEg0UDxEPDBIQDREOERENEQwTEBEUEQ8UDxQPEhEPEQ4QEw0REw0RDBIPEBEQERILEw4PEQ8RDA0PDhEPCxIKDw0QEA4PEQwSDRIUDxIQERAQFBIPFQ0TDw8SEhERDhMMERIOEw4OEA4OEBATChEMDhEPDxAMDw4QDw0TDg8ODA8QDhMNEQsQEhASEw8SDxETERUQFBENERIQEw8RDRAQDxMQDwoBDhoYEAgMCgwRDA8WChESEA4OEAwPEQ0VEg4RDg4QEREKDg8MEw0PFA4PDRARCxEPDxMNExQOEA4TDQ4TDA4WDhMRDREQDwkPEwoREAwTDAsPERAOExEGFA4PFA0RExEQDhMNChcNDw8KERAPEA4VCxIXCxARDRMNEREQFAkXEAsTEA4RCRELEA8LFwoLEw4PDw0RCxQLDhMMDxcMEQ8SDg4UCw8PCRMWCxIMEAwSFA0SEAwXDw8WEREMEQ8MFBAOFwgQEQ8MDBIPCxMLDxIIEQ4NDhIUCwsVCRQQDRQREBITFAsTFAoWDg4SDg8QEhEIFQsLEw4PEQ0QDhEODhcKERQMDxENEg4SCxESCBISCxMRDxANEgwVDgkTDgkVDhEODw8LEgsOFw0PFQwSDxYREBMMERYJFhQODg0UDhASCxIQCBYPDw4PDgoQEgkTCgwUDA8PEA4MFRAKFAkSFA8REBAQDhcMEBUMFBAOExIQDxAWCBUSDRIODhINDgsREAkVDQwSDg4QDRIOFAsMFQ0OEwsQDxARDxMKEhMKDxMNEw0RDA8RDhYRCBQSDhMPFQ4SEA4VDw0XCQ0PEBENEg0MFAsQFQgQERIODhEPEBUKFA8KExAPDhATCxAQCxYNDREODhETEgoVDw4UDBIUDxAQExANGQsPEQwREAsQDhIJDhIHDw8LEAwMEg8SCBQQChIPCxIMEQ8PDgwWCwsVDg4TDxUQFBASFQsQFwsSEQ4RDRMNEREJExMIFA8RDQ4QDRAPChUMCxYNDw0REQwRDwwWBxATDQ8OEg0KFA0QFQoWEQ8SExIODxcLFBEOFw8NEQ8QDBITBxQNDhEMDRIMDgkVDQwVDA8QCxEPDA8NFAgOEwwQEQsUDBAQEhQKFhMMExAOFA0TDRMPEBAEDhsXEQsMDw4UDREWDA8XDRENEAwOEw4WFAwSEQsSERMKDg8LEQ8MFwwNDxARDRESDxMNDxcLEhASDA0TDg0YDRETChMTDwwSFQsOEwgWDgsREQwOERQHFA8JEwwQFhEPEBAQCBkMDhEKDxIKEg0UCwwWCREVDxMQDhYRFwoZFQwTEggSDhIPDA4HFwwLFQ8JEg4UDhEMDRQNDhgKDRIOEAwTDA8RCg0UBhMODg0RFA0PEQsVEwkXEA8OExINEhEJFggOFg8NDxMRCxUODBYIEhALDRISDQkUCBITCxMQDRESEwwRFggVDwwRDwoRDA4IFA0JFxAPFA4QExETDxgJDxcOEBULEg8QDQ4TCBETBg8SCxILEQoQDQoVEgYVDg4RDxMNEw0LFQ8MGgsRDxEODBIODhYHEBUKEA8UDxEUDhEXCRkSDRAREA0RFAcQDAcVCQwQDgsMEhMKGQsQFQsPFRAQDhQMChcKFBILERINExEXCRIUChMQDBUQDxEQEwkYEAsUEAwVDhMPEw0KFgsLFgwOEAoRDBMLERMIDRUIExAQDw0RDRQTCRQUCRYPEw4TEQ4TEAgYDAwUDg4MExAOFQ4NGQcRFBEQERIPDRYLFBUIFBALDREQCwsRBRQNDBQQDBIREgwWFQwXDA8UEBAVEA8JGAwOFg0QEwsRERENDxYFDxELEREKEgwPCRMRCRQSCRMPDxMNEAoTCgoWDwoWCxIOEA8PFAsNFgkPFw0TDRIMERINFBcGFRMOEhETDRARCxQRBxgMDA0QDQ0QEQoWCQ0XCw8REQ8OEw8MFgcTEQgNEQ0NDRUJEBMKFxENExMPEBMWCBYQDBMNDBQNDg0TDgkXDQ4UDA0RCQ8OFAgMEwgMEwoSEAwQDxMKFRUKEhMKFA0REBEOCxUQCRgSDRMMEg8VEBEWDAsaCxATEA8NEA0PFQkRFgUQEBAOEBENDRIGFxAJEg8MDRAUDRMPCRgLDhUQDRAREAkVDA8UCBAUDBATEw4NFwoTFA0VFAoSEBEKEhMHEA4JEw8MEw4OCRUOChQPChMKEBEPDw4WCg0XDxAXDRQPEQ4TFQsRFwgSEw4TDxEOExELFhUJFw8PDw8RDxEPChULChYMDg0PDgwRDg0XBxATCw4SEBANEgwSFgkZEwwRFA8QERYLFA8KFw8LEw8NDBISChcOEBUDBRYXGAwOCgoUDQ8UDg4RDg8PEgoMEgsRFQwUDg4OExINERMKERAMFBAPDw8PDREOChcPDhIODhAREAsVDAwVDxERDw8REA4OFQwREgkPEg4OEBELEBIKEREKFBMNERMSDRUPDhURDhUPDRERDg0RDA4VDAsRCw4SEQ0QFA0PFgwUFAsPEA8OEhEIEBIIEw0MDw8NDBEOChUPDhQNDRAQDhAUDAoVCw8VEA8PDQ4PFQsRFQgPEQ0RFBANDxAKFxMMExAMEBEQDhAODBQMDRQPDA8MDg8VEBARCQ4VDhETEA8QFA0TFAoSEwoQEBAOEhILERALFRALEhAPDhQQDBUQDBUNEBURDxESDA0VDAwQCQ4QDQ0REQsOFAsUFQ8UEw8SExANFBIJEw4MEQ4MERAODRUMDRUNDxQPDhAPDRAWCQ8UDA8TDg8NDwsREQkQDwgPEAwODQ4LEQ8MFhINFxERExQTEBMNDxcNDhUMDhETDQ4SDRAUCxIUDQ8SEQ0TFA0SEQkUEAwODw0LEg8KEw4MEwwOExEMDhQODBULDxEMDxIODBEVDRIVChESDxISDA4SEgoUEQoSEAwREA8PEg4MGA8MFA8MEQ4PDhIMDxUKDhUOEBINDQ8SDhQSChIVChAREQ8QDgsUEQ0WEgsUExIPEw8NEw4LEwoLEg4LDRIMDhMLDxMIDhEODRIRCw4SCREPCBAPDA4SDwsSEwoVEA4UEQ8SEw4MFhAMFA0NEQ0NEREMDRYKDxQNDxMNDxAOCxMUCRISCxITDxIRDwwUDgoUEAoSDg0QEA8OFAsNFg4PFxAQEBIOEBMLEBQIDxQMDhARCw8PChISCRMQDA4RDgsREAwTDQoVDg0QEQwNExAOFQwPFAwOEhENDxQMEBcNFBQNERQQDxMUCxQTDBMRDRIRDA0SDwoVDgwSDQ0SDw8QEwwNFg4OEw4OBQYUGhgIDA8JEBMMFBMNERMSDhIRBxQSDxYREBASDxEVDwkVDAwSDhERDg0MEwsNEwwPEg0REQ8PDxQIExEJEBQMEhERDhIQChcRCxQPDRUPDw8UDQ0WCwsYCg8SERISFAwPFQsPFQkSEA4MDxAKDhMFEhEIEhAODxASDBUSChoPEBMPDBAUEwoVCA0WCQ8RDQ4RFRAQFggSFQ0TEwwPERMKEhIIFBAJEhALDw8PCBYNCRMMCRENDhAQDg0WDA8VDA4SCxISFAwRFQwRFwoSEQ0SEBEMFBMKEhAHFQ8ODxAPDhYPCBQNDBUMDg8RDw8UCwkVCA8TDg4SDwsOFQsREwYUExASExAOEhQKFQ8JFRANExERDhMPCRYKDRQNDRUREg4VCw4VCQ4SChARDA4OFAgQEQgREgoTDxANEhIJEhAKFREOFhESDhYODRYPChQKEBQQDw0SCw4UCA8WChMSEA4REgoOEgUSEAsUEBANERALExIJFw4OExAQERMQDBYMDBYKDxIPDRASDw4XCREVDBIVEBAPEgwSFQkUEAoSEA0QDxEJEw0KFA0KEQwODxAPDBYNEBcNDxYNEhASDBAWDRMVCRMUDREPEQoSEQkTEwoWDg4RExIOFhEMFg4MFQsODQ8LDBINDBYJDhINEBARDRATCQ8VCBEPDA8SERATFAsXEw0XEQ8TExIPEw8JFgoKEQwMEA0NDBIJDBQJEBMLDhMSEQ8UCBETCRERChIQEA0REgkTDQgTEAwVDxEMFA8MFQ0NGA4RFRMTERcMDRUMDxUIEBAOCw4QCA4SBxMTDBUREg8UEQoSEAcUDAsRDg0OEAwJFQ0LFwsQEhAPEBEMDRcJEBUMExMPEBITDRMWCBURCxAOCw0MDQcQDQgVDQsSDg4QEREMFwwOFg0OFA0PDhIODxYLExULERMMEA8TCxESCxQTChUQDxASEg0WEQwWEAwWDA4NEQwLEwsKFQkNEQkODxEMEBQMEBcKFBEOEREPDhIUCRMSChUODhAREA8UEgsYDg0UDw8TERAPFQ0NFwoPEw4QEhAPDxQJEBEHDxAKEA8PDhASCRQQCxQRDBQREw4TEAwWDQYMDxcZDwwMEQ0REg8SEw0TEhEODw4LEBIPEhILEQ8SEBIODA8PChIPEBEOCw4RDA0SEA4UDxIREg8TDg8QEw0UEw4REBAPEA4PEhIKEw8SERAOERASEBQMDBIPDw8PDg8ODgoSChISDw0QDxAOEQ0PEAsTDw0QEQ8PDxMOFQ8RFBMOFA4ODhIPDBAMEREODBMMDw0RCg0QDg8RCw8PDA4QEg0TEhAQEg4WDg4MEA0OERAMDwwLEAwRDxALEBMTEBUNEQ8QERMRDxIUDA4UDRIODwwREBMSEwkQDgsPDw8ODw4NEA4LEgwNDg8NERAUERQNDxMOEBMODREPEQ8UDBIPDBAUDxMSEg4PEQ4UDg0QDwsRDhEMEQ4ODw8QFQ4QEREQDhMMDQ0LCxELEA8RDBAQDhATDhMRDxQRDwwSDwwOEQwUDhEQEQ4REhAOFBEOEw4SEBIOEA8NDhUMEBAQEBEODg4PCw8QCREPEA8RDhEOEQ0UEREWExATExIREBANEwwQEhAPEg0ODBEPEBEOERMPEBIPDw0SCw8ODxERCg8NDg0QDwsQDw4QDgwSDA4MEw4RExIPFQ4SExESExMNERQSERMLDwsNDRENDQ8RDBAQDxMQEBASEBQVFAwTDhAPEA8QDg4NEA0NEwwNDA4NEQ8RDxMLEREPERQRERARExQUDhQPDA4RDBAOEAwPCw4SDQsQDQ0QEBEPEg0QDgwMEgsODhANDxANDg0LDxALERESDREPDw8SDhUQERQVEhAUEQ8QEA4TDxIREAsQDwwKEAsODg0REA8OEQ8MDhMNEhESERAMDw4OCRANChAPEBAQDxIQEA4XERMUEg8SEBIPDgsOEgoOEA8PEQ4PDREPFA8NEBEMDg4NDAwOCg4MDhEPCxEPEQ8SDxAREBETDxAUEQ8PEg8SEhMRFQ8UEg8NERENDxEOEREOEg0PDxQPDxASDhMPEBEODg8ODA8SEAwRDA8ODQ0QDg8PEQwQEg8PDQ4QEQ8QEhMNFBEPEBIRExARERMPDRINDA4ODA8NEA4RDBASDw4TDg8QEhEREQ4REAwOEQ0REBEOEREREhANEhEPEhMTEBMREBEQEBUPEhMTEBESEQ8QDQ4PCw8PDgsODQsKDgsQDg0PEQ8QEhEMDwcIFRYVDQ0MDRARDRUSDhISERIQDg0RDxAWDxAREBATERENEQwQEQ4SEw0PDQ8NDA4NEQ4MERANEQ4RCxAPDRESDhMPDxEPDgwTEA4QDQ8WDBAREQ0QEw4NEw0TEQ0SEQ8OEBAODxQMEg0OEg8NDg8PChEPCxEMDhAMDxARDw4YEBETDw8RDxMPEQsRFQoQEQ4PDw4RDhINFRMOExEMEBATERAPDBMNDBMNCg8MDw0RDw8RCw0TCw8RDQ4NEhAREQ0REQkSEhEQERIPERMPFRAMEw4ODxQTDhAPCxQNEBMNDRASDwsTDQwSCw8ODhESEAwNFAsREA0REA0RERAOERIJEhERFBEQExARDxUQDBMODREPEBANDg0SCw8UDQ8UEBUSEhEQEQsREgoQEAsPCg0KDQwKEA4JEw4PDw8SDhEPDxUPEBgQEhARDw8UEA8SDBMUDBAQEA4PEQwPEgwWEA0REA4MDxEMEQ8NFA4OEQ4LDBAQCxQNDxINEBMODw8SDw8YEBMRDRAQDhIREwwTFAwSEQ8TDg0PDxENFQ8LEQ4MEQwQDg8NDxYQEBQODQ4MEQ0QDBAQCQ4SCxEPDg4OEhAUEgwUEgwUEhMQEhIQExEPFw0NEw8QDxIQDRAMDBEHDxEMDA4QDw4TDBERCxMQDQ8REQ0PEwoRDAwSDg4SERANExINEw4RFBASFRERDhUNDhQOEBALEA8ODA4QBw0PCxAQDRMODw4TEQsSEQoREBASDhAMDwsLEw0KEgwPDQ8QDxENEBYOExkSFRETEA8REBMSCBIQDBAPDwwMDgsREA0WDQwQEA8OEBENEw0PFQwPEQ4MDBEPDRMKEA8KDxEODg8UDREVEBYRDxQREBITFA0VEg4RDg4SDAwNDw0LEwwLDwsNDwsQEBEMDxUOEBQNEQ4OEhAQDRMSCxISCxIOERAQEREWEQ0WEA0RDxIRExIREw4PFwwPEQ8ODQ8ODRAKDg8GDw8ODg8QDxARDBQQDBMQDREUFRASEQ4VDRAVEA8UEhEOFA8OEQsREw0RExIPDhQLDxIPEhEMEhAQDBAQCA4NCw8MDRIMDAsSDgwSDgwTDxMTEBERFAwOFA4QFA8SDxAQERELEBMLEhMQEg4PDQ8ODBMQChMQDhEIBBAXFw4MCwwREA0QEw4OEhAPEA0NERAQFhIQDhAPExQRDxANDxEOEBMQDA4PEBEQDREQDQ8SDQ8REQwODwwPEQ0OEA0QEg8MEhAPDw4MFBAMEBMNDxIPCxAOEBQPEBQTDRMRDw4UDxERDRATDQ8SEQ0PEQoPEQ8SEAoQERALFBEOEhANEA8QEg8LDBUMDRISDhENDw8PDBEUDQ8SDxATEhAPEA0VEQ4SEwoODg4NEA0NEQsMExIMFBAMDREQExMNDRILDhQRDA4QDA8QEBIUCg8PDg4VEg4ODw0TEQ4UEQ4QFRERFBMNEg0PEhEMEQ8LChIODhINDg0MDBUSDxEUCxATEBEQCw8RDQwTEwsRDgoNEQ4TEQ4PEw0OFhILERAQFBIREhMLEBINDBQOEA4ODRARDhEPBw0SDA4OEA4QCwwREQwVEg0OERAQExANDwsMFg4OEREMEBEREBQMEhMPEBUSDxEQDQ4RDRUQDBAVDQ8SEwwRDgwRDg0SEQoNDgwJEw0NEA4MEw8QExQMDhQOEhUSEhQNEhMRCxMRCg4QCxAQDg8PCwoUEA0SEgwSDxISEgwQEgwMFA4MEA4NDQ8NEhELDhQKEBIRDhAPEBMRDxcWDRMTDw4UEREQDw0WDg0SEAoODwwPExAPEwsQFBELExEPDhMMEBAMEBAJDBIOCxASCg8NDRAQCxIRDQ4XExAUEQ8TDw0UEA4PFAkLEg8NEAsODw4MEhEKEBIMDREOExEPDRMQDxUTChEQDg8PDhASCw0TDg0XEg8QExASEA4QFAkNFA4RFBMOEBAQFBQLFBMMDhQQDxAPCw4MCxUQCw8SCw0REAwSCw0QCgwVEQsOEQwNEg0REQwOEwwOEhQLDxANEREPFBMMEBQQDBYTDxERDhQPDhARCgwUDg0UEQ8RDA8SEgsSEwsNFQ4QEA8OEQ0MFRINEhQLEREREBIOERMODAoLFB0UCgsODRESDBITCxESEQ0PDQsQEA8VEQwQEA4PExAMEQ0NEw4RFA8KDBIODREODxELEhAPDhMTChASDhQWDhQQDw8UDwwTEwoRDA4UDw4REAsNFg4LFAwODg8RFREPDxQKDxUOEA4NEA4OEBISBhERCxESEBAMEQ8WEQ4XEQ4UEQ8REhQNEQgOFAwOEw0NDREPDhEMEBAIDxMNEBESCg8QDhEPCBQQCw4REQ0TDw0RDQwWDA4REQwPFBEPFA0REgwTFBMMERMNDhcOEw4MEBANDRISCRAQCREOEBIOCg4RDwoWDgwRDw8SDhAREwsMFQwQFBEOEAwPDxIMEhMJERUPEhEPEA8QDRcSCxQSChEPEg0OCwsRCw0WDQoRDxAMEQ0REwwPFQoSExANDhINERINExMKExAPDBMRCw0QDBUQDhUPDQ8VDw4WEw0TChESDgwPDgkKFAsNEAsQDQsOEhAMDhUJEhEQEhAOExEQDhcUChYSDhIQDhIPDw4WCgsUDw0RDA4PERARFAkRFQwPFRATDRENERALExEHDxANDw8SDBENDRMQChYPDQ4SEQ8TEBAUDA4WDhAREwwPFBESFQoUEgsPExEMEBEKDQ8MFhANDhENDxQUChIODREMDxQQCgsQDQsXDg8PDRAUDxITFgoPFg0TFBESDgsPERIKFhIKDxEOEg4QDg8LCxcOCxMQDBANEQ4SDA8QBwwWDg8PDg0MEQ4UEgsRFAoSExQODw8NEhENFhAJEhEPDRQSDxEODBYNERURDA8TDw0UDxAQBg8RDwwRDwoLEwsRDwwSDwsPExIMExQKEg8QExAOFBINCxcSDxUODQ8MEBMPDA0VCA0SDg8RDRAODw4VFAkREgoNEA4RDQ4LEQwLFREIEA0PDhESEBMMDxYPDhcSEQ0TEBITEBIVCRAUDhASFA0ODg0SEgkUDgoMERANERILEAsNFg8NDxELDBIRCxILDxAKDRMRDQ4SCw0VDhQQDRETDg8UFgsSEw0TEhEVEA0PEhAKFhANDw0NEQ0QEBIJDBUNDRQPEA8NEBAUDBMTCAwUDREPEQ8ODg0VEw0VEwsREBQREhAQEw4MGA8PEhEODBEQEhILDhQJDxIQDA4QDQwRCxQQCRAQDg0SEw0OEAsTDg4UEQsOEREMFRMOEw0RFBEPFBMPDBYOERMPERELEBITCAUTEhgQCA0ODBIMDxATEA8REAsOCg0SDhMOEgwNEhIQEwwPDg8REhMQDxEKDhQOEQ4QDxAREQ8TCBIODBAOEBEQDQ4PEQwVDQ4QDw0QDhUPDwkOEQ4QEgwODQ4SDRQOFQ8ODhQPFhATDQ4SEBIQDhIPCREOFA4SDwwOEQ8YDREQEBAMEQ8OEQ0MEAkUDhALDQ4NCxINFBAOEw8RDhMTDg4SDBYOExANDBAQEAwVEA4SDhMQDg8QDQ8MFQsSEA8PDQ0SDhEODxAJEhEQDw8PEwsPChQQDhIPChAPEg8OEQ0TDREVEg8UDBELExMVEg4RFAsQEg4QCxEMDw4PEREJEw4REBMTDg4ODREODRULDQoPDw8PEAwSCxMSDxQUEQ4OFBIPEwwTCwwOEQ8QDRIJEBARFQ8QEQ8PERITChMODw0OEBMNDw0RDQ4VDhAQDg4ODBMPEwkPDgwPEw8SDA8REBMPFhINEBMPFA8VDA4NEBIPDRUPDg8PEw4TEA8ODA4VDBENEQ4MDQ4PEw8TEAsTEBMNDxAODRENFQwODg0LDRAUDxEQDxUNFRQTDxIQEQ0XERIOCw8PDhAPDgsLEQoSDxERDQoRDxQOFREMEBAQEQ8REg0PCxQPEBIRDA4MFRESEBARCg8TEBAQCxAKEhAVEg4REQoREBIQDRAOERARFBELEQsQDBERDg0NCxAKDhINDgwQDxARERASCRMPEBETEw8MEg4REA4VDQ4QEhEREBQLEQ0REg4PEg0NDBEPDBEMEA0MEBMOEAwTCw8RDxEPDxIODhISFQwTEA4QExIVDREPEQ4OFRANEA4OEA4UDhALEBAODRQOEQsODw0PDQ8OCQ4RDBINEg4ODQ8QEQ0WDg0QDxIODxAODg4OFw8TEhEODxIVEBMPEhIMExIQDxAQDgwUEBYODRAQDREQEgwOEAwQDRESDgwPDRENFhAPEA4QEg0SEBAODRMNEhEFChUXFwoMDA8TDg4XEBATEhIMDw0OEgwUFQwQDRAPEhIOCw4KEhAMFA4OCw0RDhEQDhIMEBYREQ4REQsTDw8TDw8RDBASEw4MFQ4QEQwUEwwQEhANERYKCw4KEw0NEhEPDBAQCxMSDxEJDxIPEA8SDAkSDg0SDxMPDBMTGRATGA4SEg8RDhARDQ0GFBILEg4LDg4TExEPDRUODRUPDw8PEAsODQ8SCQwSDA8OEBANEQ0QEAsUEwsQEhEPERUPEhANFQ4NFRMPCw8SDhMRDxUKDhENDQ4TDwgPDBETCxEPCg4PEwsNFAsPDg0UEQ4QDxIKEhMMEg8QEg4QEhISDRYODRcUFBQOERERDxEWCgoPCQwODRAMDAsQEgwUFQsQDxEUEBIPEgwKEw4KEQwNDAsPDRENDhQKDBMQEQ4SEg8RDhAUDBQVDg8QFRIQEg0QDgoUDwwPDw8LDhELEgsLEwwPExIQDBEQDRQQFBMLEBMREhIXDQ4TDhIQDRMSDg4QFA0TEw0QDQ4TDxEREg0IEQ8MEw4PDgoPEBMMDBEKChEOEhEPEQ4PDRMVDA8SDBEPEhIPEAwQDgoVEg4QDRAPERIRFA4NFw4RFBMSDhERDxQOExULEBEQDxAUEAwNCBEPChAOCgsNEQ0REg0SDQ8XFBITExELExEPEg0PEQwPERMPDBILDREOExEMERAPCxAUCw8PCw8ODxMPDgoQDwoTEg4RCw8QDhEQFA0LFA8QFBAUDxAQERMOEBQJDRAPEQ0REA8QCxIUDRUSDw4OExAQDwsSCwkTDw4QEBAMDxAQFQsPEwwPERIQDBENDQ8LFBMMDxARDxAVDhEPDRMODRQRDgsQEQoRDw4RCw0RDg8PFA4KEQ0OEAwRDgkMDhELDhMMDQ8OFBARERAPDBQVDhISEBIOEhITEQ4UDwwWExEQDhEODg4QFAwNEwsNEBISDg8OEBIMFBMLDw8PDQ0RDw8MCRINDBIRDw0OEQ4SDw8TCw0TEBAQExENExAUFQ8UEw0PEBMPDxIMDw4NExAMEBAPChASDxMQDxINEBMSDwwTDgsRDw8QDBAODg4RFQ0OEw8SEhEVERAOEhIMExUNEA8QEQ8REBIOCxIPCxEPDwwLDg4RDQ4TCwUJERcXEA0MDg8SERAUDw8SEREPDw0PEhASExIPEA8SERIPDw8NDxAPEA8QDQ4QDQ8QERIQDhEPEQ4RDg0ODQwSDw8RDw8OEA4QEhAOEQ0SEQ8QERAPDhELERAPEg4PERIQEBETDRMPEREPEA8NDwwRDw4RDA8QDhEODxEPEwwSExEQDw0QDREOEA8NEw8OEBIREg4RDREOEBMRDhANDxASEg8QDQ8QDg8TCw4KDw0QDw4ODQkOERATEBAMEBESExEMEAsPERIPDxEQDBAOERQPEQ4RDxIUEQ0QCxAPDRESERAPEQ0QEw4TDg8REg8REBEKEQ4NDw4ODwwNDxERDhIMDxESERIPEhAPDBATDg8QDQ4PDhIPEA0SDw4SFA8UEBIREBEQEg4NEA4LDwwSDg8MDg8PDxMKDQ8PDw0RDxAPDhASDBMSEg8REREREw4SDw4TEA8OEBAODxENEw0REhEPERERDBEPDRANEhAODxEPEA4TDBAQEBEPDRAPDw0OEQoREBASEA4SDhEPFBAOEhEQEg8SEQ8SDxMNEBEPDRANEA0PDxAQDRARDRETEBENEQ8REBARDwkQDQ8ODw8LDAwNEQ4OFA4REBQSEhITERMNExQREhERDg8RDw0QCxEMDQ8REBAOEQwPDw8SDQ4QDw4PERELEg0PDw8REw8QDxEPDxQODw0OEBEOEQ4RCxERDxETERMOEBEPDwsRDgwODw0QDRENDg0PEg4NEg4PEA4RDQ8NEA8NDhMNEQ4QDg4OEBAQDRIRDRQREw8QEBEPEQ8WDxASEBEPEhIPDw8PEgwREA4MDw4OCxEOEA8NERAODw8PDA0RDBEMDxANCxAOEQ0SEQ4TERISEBATDxANFQ8QEQ8OEA0TEA8PEBIMERIPDxAMEQwQDxAODBARDBEQERINEQ8REBAUEAwRDREOEBEQEA8QEw8RFBASDxIREhEQEBEJEhAPDw8PDQ4QDxEPDRMMDQ4REA8OEAwQDBARDA8IBRIaGw8JDgsREw0VFw0TEhQODhEKERAQGBERExMRERQTDBEODhQMERINDAoRDQoPDRASDBMQDQ8OEwkOEgwPEQwTDxAREBAKExYNEg8OFQ4OEhMODRUQCBQNEhMOEBEQDxEWDQ8XDREODREODQwNEQcQEwkODg4QCxEPFBMLGRIOExANDQ0UCxEKDhcMDhIODw8REg0UDRUWDRITDA4PFhAQEg0SDwkTEAkODBAJEQ8LDwoHEgoMEhAOCxUSEBYNDhIJERMSCw4TDg0VDBMRDRMQERAVFwwOEgoTDQ8SEA0OEhAIFA4LEg0REQ8QERIOCRYLDRANDg8NEA4SDBAVCBEUEhQSERMQEwwWEAgREAkPDhENDhAMFQ4PGBEMFRIVDxIPDhIJDhQKDhALDgoRCwwOChERBxIPDgoNEQoPEA4WEg8YEREQFRIOFRQOFQwRFA4NDRAMDBQODhMLFREODxIRDQ0VChAQDBEMDA8PDgwREwgTEA4RDhATDxEPGBANFw8OEQ4QERATEBUKERcOEBMNEQ0QERISChMRCA8RDhANEgsQDw0UDwkTDg0OEBIMEg0OEgsMFQsODhEPDxQQEBEJEhMMEhISDhEVERMUDhgQDxQUEg8TEgoPDgsSCg0PDQwOEhEMFQ0PEgwREQ4PEBIKCxQKEA0MDw8OEhIUCxMTDBMTERMPERIREAsVDgoSDw4RDhIPEAwMEggLEwwNEA4RDBAMEBEJEBUNExERDw0QDREPCxMPCRMREQ0QEQ4SERAZEBAWEhMQFRAOEg8PFAkREg4NDhANDRMMEBAKEw8MDA4OCQwSCRENDhMODhIREAwUEgwUDRARDQ4QDQwNFw4QFhASEw8TERAPERUKERIMDg0LEAwPDBEPCxUSCxAODQ4LEA0SCwwTDAoTDQ8NDxAPEw4SFg0QFA0QDxQPEBEPExMKFRIOERIUEBMUDxMQDBUMDQ8QDQwQEAsRCw4TCg4REA8PEw4MEwsQDgoQEQ0OEBQMEBQOFBAPFBIQEhQSChMQDBEODxMOERIUEA4XDw4SDxARDREOEAoPEQkMEg0RDg8SEBANExEKEhINEhASDw8PDxMODBYQDxQREw8REBATDQ8WDBASEA8OEQ4ODwsREwoTEQ8NDxANDhAMEg0KEg8MDg8PDBAQDhUOERQPDRIRDwwUEA8TDRESDhASEQ8HDRMdGQ0NDgwQEA0PEw8NEhEODw0JEQ4QEBIODRIPEBEODA8MDRAQDhERDgwRDg8PDxASEBAREQ4PEgoQDw4OFQ8SEhAPExAMEREPEA8PExALDRMLDRAPCRENEBARDhISDRARDg0TDxAODw4RDQ4PEw0REg4PEREQEA8QExIMFhERDxIMDw8QDhIMDxUNDQ8RDA4ODQ0SDBERDw4SDg0PEw4QEAwRDgwPEQsNDhALFBAREQ8LExIPERMODhQREhEPDhMNDg8TDBISDw8TDxEQDA4QEAwTEQwLEAsPDQ8QEw4QFBMPExIOEg8RERMNEhINCREMDQ0PDhEQDxMUDhAUDRAREg8TDxAQEAoTDwsODwwNEQ8RDw0MFAwNERIMEhERDhAMEBEMDhIQDhMREQ4SDRIPDg8TDRITEQwQEg8RDw8SFA4UExAMFA8OEBAMEAwNEQ8LDQ8JCg4ODRIMERAPDBMSDg4TDhARDxIQDw8UDw4SFQ4UEREQEg4REQwNEw4MExAQEBENEhARERYMEBMQDhAPDw8NDA8RDBIQDAoPDA8NDwwQDQ4TEg0REw8REhMRFQ8SEw8MEw4NDRAMDhEPEhEMDhMNDxIVDhIQEBASDhMQDAwQEA4TEA4ODgwRDA0OEgwOEREOEg4ODw4QFBIOExMQDhQNEA8QDxMPDxMTDRERDA4ODw8RDRARDwsTDg0PEQ0PDg8QEQwMEQsNEBAMDw4QDxEMEhENDxQPEBIREBAQDRMPDhEUDhMSEg8SDxARDQ0SDwwREQ8MEQ4ODw8PEgwQERINDxENDQ8OEBENEhEQDBMQDxATDhIPEBISDg8TDg4SEg4TDxEPEAwQDwwMEgwNEA8PEA4NEA0MDxMKDxAPDQ8NEA8ODRMRDRMSDw8RDhEQEA4TDQ8TEg4SEREQERASFA8TFBANFBAQDhIOEA8PEhINEBIODhARDhEPDxAPCxIODAwRDQ4REBARDg4SDQ0PEw4PEA8PEg4REA4PFBEQExUPEBEOEg8PEBMODxMRCxEHCBEUEg0NDA4QDwwTEQ4REhAQDg4MEQ4RFA4ODw8PEhERDhEMEBEOERMNDg0SDw8PDhIQDhIRDhIQEgsSDw8PEAwSDg8REA4MEg8NEA0PFQwNDxENERIOCxALEREOEhMRDhIQDg8VDRIODxERDRAQEAsSEQ0SDxERDg8SERANFg4QEQ8OEA0QDQ4KDxQKDxAPDxAOEQ8SDRMQDhMTDhEPEBEQEA4TDg4SDwsRDRANEQ4QEQwOEgwOEw8PDhMPEhEOEBIKERAPDA8QDg8QDRIPCxIODw8VEQ4OEAwUDRASDw4RExAOEg8NEw0SERAPExEODRQMERANDw8NEBEPDhESCxEPDxEQDBENDw4UDgoQDQ0QDw4RDhAOEwsRFA8OEw8UEhERERELERELDxIMDw0RDhEODREQChMQDxEQEQ4RDQ8SDwwVDg8PEQ4QEQ8OEQoQEw0PEBANEBEODhEKFA8NDxIRDxASDRERDhQNDxMSDhAREQ0UDhERDg8TDg4PEQwMEwwQDg0PEg0QEBEKEREMEBEPExAOERAQDRUPDRERDxQPEQ8RDhAUDg8TDw4RDhEOEAwREQ0PEwwQEBAODhAOEhAMERELEhARDA8OEBAQDRUODRIQDw8SEA8PDg4UDBARDgwQEhAPEw4SEgwTEg8PExEODxQMEg4NEA4MEREODBEQDBEMDhANDhIPDgwUDQ8SDw8QDRITEA4PEgoQEQ8PEA0SDxAPFBEMEhEMERAPEg8QDhELDBIPCxINDg4QEBAQDA8TDhAVDxIQEg8REA8REgkREA4QEBAPDw8OEhENFQ4NDxMQEBEQDBIOERUOEBIRDQ4REA0RCQ8PDA4RDQwOEQ0PEQ4TEA0REQ0REhIKEQ4OEA8OEg0NDxEPDhYPDhIQEBMOEQ8RCxATDQ8TDhEPDhEREQ0SEA0QEw0RDg8ODw0OEg8LEhAMEQ8RDhAOEBEPDxYOEBIQDw8REBARDhETChEREA4QDw8PEQ0TDgsQEAwOERAOEBANFA4QEhANEREQDRMQDxEMDxEODhMQDg4MCRUaFA4NCw8SEQ4VEwoSEhAQDw0OERARFxAOEQ8NEhAQDg8MDxILEBMNDQ4ODg0QDxMQCxERDREREAwQEAwREQ0UEQ0SEA4PExEOEQ4PFQ0OFBAOEBMODRMNEBALERMPDxIQDA8TDBEODBANDA8REAwTEQsSEBAUDg4REg8PFxANEg0OEQ4REBALEBQLEBQPEA8ODw8PDBEQChISDBARERAQDg4TDwwTDQkPDQ0OEA0ODwoNFA0PFQ8OEBIRExQOERIJERMODhAQDA8SDhUQDRMRDxEUEQ0PDwwTDg8TDQ0REQ0LEQ0NEQwPEg0QEQ8KDRQNERIOEBEMEBIQDxQTCxMUEBQQDhIPDQ8UDgsSDgoQDQ4RDw4QEgwPFg4OEw4REBAQERAKEBILEBEMDw4PDg8ODRMQChMRDhERERAREA8UDg4WDw4QEA4PEhAOEQoQEwsOEg8ODxEOEBIMEhALEBIPDQ8QDBAODRIODBMQDRATEQ0TDw4TDhAUDw4REgwOFA8QEg0REw8REhIMERMMEBENEg4MDxEPDRMPCxEPDRIPEBAPDA4SDQwUDg0QDhAQEA8REgwQFQ4RExAPDxAPEQ8LExEKEREPEBEQDxEPDxYPDRMRDg8REA4QDg0RCw8SDgwPDw4OEg4REQwREQ0QExENEBIOExIPExANEREPDhMQDBAODRENDhEPDA4TDg8UEBARDRARDw0PEAkNEQwODwwPDQ0OExENEhELEREPEQ8PDxEODhUQDRMPDxESERESDxAUDRAUDw4QDw4PEA4QEAkQEg0PERAODw8OEhANEw8LEBAODhAPDBANDxQPDxMQDg8SEA8SDhARDBASDg4REg0PEQ4REAwRDw0OEQ8LEBAMDw4NEg8OEBIODhQQDhIODxEOEBEQCw8SDQ4TDhAQDhEREA8SEgwREw4REREREA8QExEOFRENEBAQEBAODg8LDBIMDBEODA4PEBASDRESDBATDw8QEA4PEA0SDwwREAwPEhIPERAPExAQFRANERIPDhIQDhENDxMODxIRDg8SDQ8RDxEQCwoMERMUDgsOEA8SDxETDxAREhEOEQ4OERASEQ8PEBAPEBMODxAOEA8QEhAPDBARDBAQDxAPEA8PEA4TDQ0RDw4RDhAPDw8OEAwPEg4ODw8SDxAQEREPEhINERAREA8REBAQDhEPDRIPEA4QEQ4PEQ4TDg8SDg4PEBANEQ8OEQwTEhAPEA8ODRMODw4NEQ4NEBEQDxASDBIQERIPDxEPEA8TEA4RDg4PDRAQDQ4MEQ0QEQ8PDg0QDg8RDw8MEBEPEREOEA0REBEQDhIPCxEQERAOEA4QDxEUEA4TDhAPERIPEA4PEQwQEAwPDhAPDhAQERALEg8PEREQDg4RDxAPDRINDhAQEA8QEQ0QDhESDRAQDg4PEQ8OEQ4RDw4TEg8REBMOEBIPEQ4PEQ4ODw4PCxEPDQ8ODxANEBAQDg4TDw4RDxAPDhEPEQ4QEQ0QEw8RDhARDxEPERANERENEA8SEA8QDxAPDhMODQ8PEA4PEA8PDg4SDBAREBAPEREPEQ8REAwREA8PDxAODhEOEg4PEhAPEBESDhERDxIPEhIODg8PEA4SDw8QDhAPDhEQDw4OEg4QEA8QDw4RDhAPERAMEBAPEQ8QEQ4QDxIODhIQDhAOERAQERARDxEUEBARDxEOEBAPDw4QEQwQDw4PDhAPDg8PERANEg8ODxAQDg8RDxIOEBMPDw8QDw4REQ8QDBAQDQ8QDw8OERAQEQ8RDQ0REQ8PEBINDw8OEA4PEAwODxEQDRAODg8OEBEOEBARDg8SDw8QDhEPDxIREQ4QEA0QERARDRAPDxAPEhANERAPERATEA8PDxEODhIODg4PEA4PDw8PDA8RDhEQEA8OEBAPDw0RDw0REBAPDxEODxAPEw4PEQ8ODg8QDhAPDxANERIPDxAQEA4RDxAPDhEPDRAQEA0OEQ4QDw8RDg4RDxAPEhEPERAQEQ4REQ8PDxIPDxIQEA8OERAQEBAQDg8RDg8PDxANDw8QEA4REA0QDxAPDhAPDw4OEQ4NEA4PDhAREBAQEBIOERIPEA8REA8REREQDREQDxAQEBAPEQ8QEBASDg4QEBAPEBEOEA4QEQ4QEQ8PDhIPCg4RFBEMDg4OEBAREBAQEREQDxEODhEQEhAQEA4PEBARDg8PDg8PEBEPDw8PEA4QDw8PDw8QDhEPEA8OEQ8PEBEPDxARDxEPEBEPDxAPEBAQDw8QDxESDxARDhAPERAREA8PDw4QDw8PDg8OEBAPDw8OEQ4PEBAODw8PDhEPEBAPERAQDxAQEA4QDRAPDxAQDw8QEQ8QEQ8RDxEQEBAREBAOEQ8PDw4ODw4PDg8PDxENEBAQEBAPEQ8QDhAPDhAQDxAPDxAQEQ4RDw8REQ8RDxAPEBAPEQ8PEA8PERARDhEPEBAQDxEODw8PDw8QDg4PDg8QDhEPEA8QDw8PEQ8RDg8REBAPEA8PEBAPEg8REA8PEBAQEBEPEBEPERAPEBAPEA8RDhAPDg8PDxAODw4PDw4RDw8PDw4QDxEPEQ8QEA8PERAREA8PDxAOEREPDxEPEQ8REBAQDxAQDxEQDg8PEA4QEA8PDw4RDxAPEA8PEBAQEQ8PEA4QDxEPEA8PDhAPERAPEBAPDxAREBARDxEPEBEREBAPEA8REBAQDg4PDw8QEA8NEA4PDw8PDw4QDxEQEBAOEBAPEBAPEA8QDhEQEBAQDxAPEBAQERARDw8REBAREBEPEA8RERAPEA0PEA8PDg4ODw4ODxAOEA8QDxEREBAQDhAQDxEPEA8QDw8PEA8QDg8QEBAREBAQEQ8PEQ8RDw8OEA8PDxEOEA8PEBAPEA8PDg8QDhAODg4ODxAODw4QDw8QDxAREBAQDxAQEQ8QEA8PEA8REBAPEBAPERAPEBAPEA8QDxAPDw8PDhEPEA8PDw8QDxAQDw8QDhAPEA8PDw8PEA8QEA4PDxAPEBAQEBAOEQ8PEBAPDw8QDxEQDxAODxAQDw8PDw4RDxAQDw8QDw8QERAPEA4QEA8QEA8QDxAPEBAPEA8PEA8QERAQDxEQEBEREBEPEA8QEBARDw8QDw8QDxAPEA4QEA8PEA4PDw8PDw8PDw8OEBAPEQ8QDgwPEhMQDg8PDxAQEBEQEBAQEBAQDg8QEBEREBAPDw8QEA8QEA4PEA8RDxAOEA8PEA8PEA8PEA8PDxEPDxAPDxEQEBAQEA8QDhARDxAQDhAQEA8REA8QEA4QEA8QDxAPEBAPEBAOEA8PEA8PDw8PDxAPDxAODxAPDxAPEA8RDhAREBAQDw8QERAQEA4RDw8QEA8QEBAOEA8PERAPEA8PEBAQDxEODw8PDxAODw4PDxAQDg8PDg8QDxAQEA4QDw8QEA8QDw8QEBAPERAPEBAPEQ8QDxAPEBAQDhAODxAPEBAQDxAQDw8QDhAPDw8QDw8QEA4QDw8QEBAQDw8PEBAPEQ8PEBAPEBAQEBAPDxEPEBAPDxAPEA8QDhAPDg8QDxAQDw8QEA8RDw8QEA8QDxAPEA4ODw8PEA8PEA8PDxAPEBAPEBEPERAQDxAQDxARDxAQDxEQEA8QDw8QEA4QDw8QDw8PEA8PEA8PEA4QEA8PEA8PDxEOEBAPEBAPDxAQDxARDxAQDxAQDxAPEA8REA8QDw8QEBAQEBAPEQ8QEA8PEA8PDw8PDxAODw8ODxAPEA8QDxAQDxAQDxAPDxAQEA8QDw8QEA8RDxAQERAQEBAPEA8QEA8QEBAPDxAPDxAOEA8PEBAPDw8QDg8PDhAPDxAQDw8QEA8QDw8QDxAQEA8QEA8PEQ8QEA8PEBAQEBAPEBAPEBAPDw8PDw8QDhAPDg8PDxAPEA8PDw8QDw8QDw8QDw8PEA8PEA8PEQ8QEBAQEBAPEBAPEBAPEBAQDxAPDxAQDxEQDxAPDw8QDw8QDw8QDhAQDw8PEA8QEQ8QEA8QDw8PEA8ODxAOEBAPEBAPEBAQDxAQDxAPEBAQDxAPDw8QDw8QDw8QDxAQEA8PEA4PEA8PDw4PDxAPEBAPEBAPEBAQEA8QDxAPDxAQDxAPEBAQEBAQDxAQDxAQDxAPEA8QEA8PEA4QDw8PEBAPEBAPEA8PEA8PDxAPDxAPDxAPDxAPDxAQDxAQEA8QDxAQDxAQEBAQEA8QEA8QEBAQEBAPDhAQEQ8ODw8PEA8QEA8QEBAPDxAPDxAPEA8QDw8PDxAQDw8PDxAQEBAQEA8QEA8QEBAQDxAQEBAPEA8PEA8PEBAPDw8PDxAPEBAPDw8PEA8PDxAQDxAQDxAPDxAPEA8QEA8QEA8QDxAQDxAPEA8PEA8PEA8QDxAQDxAPDxAPEBAQEA8QDxAQDw8PDxAPDw8QDw8PEA8QDw8QDxAQEBAQEBAPEA8QEA8QEA8PDxAPEBAPEA8QEBAQEA8QDxAQDxAPDxAPEBAQDw8QDw8QEBAQDxAPEBAQEA8PDw8QEBAQDxAPEBAPEBAPEA8QEA8QDxAPDxAQEBAPEA8QEBAQDw8QDw8QEBAPDw8PEA8QEA8QDw8PDxAPDxAPEA8PEBAPEA8QDxAQDxAPEBAPDxAPEA8QDw8QDxAQDxAQEA8PEA8QDw8QEA8QDw8PDxAPEBAPDw8PEA8QDxAPDxAPDxAPEBAPEBAQEA8QDw8QEBAPEA8QEA8QEA8QEA8QDxAQEBAPEBAPEA8QDw8PDw8QDxAPDw8PDxAQEA8PEA8QDxAQDw8PEBAPEA8PDw8QEA8QEA8QEBAQEBAPEA8PEBAQDw8QDxAQEBAPDxAPEA8QDw8QDw8QDxAQDxAPEA8QEA8PEA8QDxAQEBAPEBAPEBAQEA8QEBAQEBAPDxAPEA8PDw8PDw8QDw8QDw8PEBAPDw8PEA8QEA8QDw8PDxAPDxAPEA8PEBAQDw8QDxAQDxAPEBAPDxAQEA8QDxAQDxAQDxAPEA8PEA8QDw8QEA8QDxAPEBAPEBAPEA8PDw8QDxAPDw8PEBAPEA8QDxAQDxAQDxAQDxAPEA8QDw8QEA8QDw8PDw8PEA8PEA8PEA8QDw8PDw8PDxAPDxAPDw8QEA8PDw8QDxAQDw8PEBAQEBAQEA8QEBAQEBAPDxAPEA8PEA8PEA8QDxAPDxAPEBAQ";
+  let alarmBuf = null;
+  function playAlarm(vol) {
+    if (!opts.sound) return;
+    try {
+      const a = audio();
+      if (!alarmBuf) {
+        const bin = atob(ALARM_B64);
+        alarmBuf = a.createBuffer(1, bin.length, 22050);
+        const ch = alarmBuf.getChannelData(0);
+        for (let i = 0; i < bin.length; i++) ch[i] = (bin.charCodeAt(i) / 31 - 0.5) * 2;
+      }
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = alarmBuf; g.gain.value = vol;
+      src.connect(g); g.connect(a.out); src.start();
+    } catch (e) { /* sem áudio */ }
+  }
+  const SFX = {
+    flap: function () { blip(260, 430, 0.07); },
+    land: function () { blip(120, 70, 0.06); },
+    bonk: function () { blip(190, 120, 0.05); },
+    pop: function () { playPop(0.45); this.popOriginal(); },   /* amostra do MP3 + som original, juntos */                     /* estouro: trecho do MP3 reamostrado a 11 kHz e 5 bits (lo-fi retrô) */
+    popOriginal: function () { noise(0.12, 0.1); blip(520, 140, 0.09, 'square', 0.05); },      /* som original (guardado) */
+    popSintetizado: function () {                            /* estouro sintetizado (guardado) */
+      noise(0.04, 0.16);                                        /* estalo inicial */
+      blip(1000, 470, 0.04, 'square', 0.1);                     /* ataque (~1 kHz caindo para ~470 Hz) */
+      blip(470, 320, 0.13, 'square', 0.08);                     /* corpo médio */
+      blip(2600, 2400, 0.05, 'square', 0.03);                   /* parcial agudo (~2,6 kHz) */
+      for (let i = 0; i < 6; i++) setTimeout(function () { noise(0.014, 0.05 * (1 - i / 6)); }, 40 + i * 28);   /* cauda de ruído decaindo */
+      setTimeout(function () { blip(460, 300, 0.22, 'triangle', 0.05); }, 30);   /* ressonância que apaga */
+    },
+    popNovo: function () {                                       /* "POP" bem audível: estalo forte + tom que despenca + baque grave, tudo em ~0,12 s */
+      noise(0.03, 0.12);                                        /* estalo seco de ruído (mais baixo, para não dominar o grave) */
+      blip(420, 60, 0.09, 'square', 0.16);                      /* "pop": quadrada despencando até o grave */
+      blip(180, 45, 0.16, 'triangle', 0.3);                     /* baque grave do estouro */
+      blip(110, 40, 0.14, 'square', 0.1);                       /* camada sub-grave */
+      setTimeout(function () { noise(0.012, 0.06); }, 22);      /* estalinho do látex rasgando */
+    },
+    dash: function () { noise(0.06, 0.05); blip(330, 620, 0.06, 'square', 0.04); },
+    chainSample: function () { playChain(0.1275); playChain(0.1275 * 0.4, 0.09); playChain(0.1275 * 0.16, 0.18); this.clank(); },   /* corrente: trecho do MP3 steel-chain-dragged */
+    clank: function () { noise(0.07, 0.025); blip(900, 300, 0.05, 'square', 0.014); },
+    point: function () { blip(660, 990, 0.09, 'square', 0.05); },
+    boing: function () { blip(180, 560, 0.15, 'triangle', 0.09); },
+    slap: function () { playSlap(0.525); this.thud(); },
+    slapSoft: function () { playSlap(0.45, true); blip(90, 36, 0.2, 'triangle', 0.075); },   /* impacto em plataforma de borracha: abafado e mais baixo */   /* impacto no chão: primeiro tapa do MP3 */
+    plop: function () {                                          /* "glub": bolhas graves que sobem de tom, uma atrás da outra */
+      blip(130, 400, 0.08, 'sine', 0.7);
+      setTimeout(function () { blip(95, 300, 0.1, 'sine', 0.6); }, 85);
+      setTimeout(function () { blip(160, 520, 0.05, 'sine', 0.32); }, 190);
+    },
+    thud: function () { blip(100, 38, 0.22, 'triangle', 0.105); noise(0.1, 0.075); },
+    chainNovo: function () {                                   /* corrente: clink metálico em 8 bits, baseado no WAV (5 batidinhas, parciais inarmônicos agudos) */
+      const HITS = [[0, 0.6, [3593, 2880, 3383]], [78, 0.7, [1028, 3507, 3286]], [120, 1, [1297, 3238, 2417, 1461]], [186, 0.55, [2871, 3065, 4780]], [210, 0.6, [3000, 5200]]];   /* parciais do WAV uma oitava abaixo */
+      blip(260, 110, 0.09, 'square', 0.075);                       /* corpo grave do impacto */
+      HITS.forEach(function (h) {
+        setTimeout(function () {
+          noise(0.02, 0.0675 * h[1]);                               /* estalo de ruído */
+          h[2].forEach(function (f, i) { blip(f, f * 0.96, 0.07 + 0.06 * h[1] - i * 0.008, 'square', 0.045 * h[1]); });   /* ondas quadradas */
+        }, h[0]);
+      });
+    },
+    tick: function (alt) { blip(alt ? 900 : 1300, alt ? 850 : 1200, 0.025, 'square', 0.05); },
+    alarm: function () { playAlarm(0.3); },                  /* acabou o tempo: trecho do MP3 do despertador */
+    alarmSintetizado: function () {                        /* despertador sintetizado (guardado) */
+      for (let b = 0; b < 3; b++) for (let i = 0; i < 14; i++) setTimeout(function () { blip(i % 2 ? 2093 : 1760, i % 2 ? 2050 : 1720, 0.035, 'square', 0.05); }, b * 700 + i * 42);
+    },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { blip(f, f, i === 3 ? 0.3 : 0.1, 'square', 0.05); }, i * 110); }); },
+    lose: function () { [392, 330, 262].forEach(function (f, i) { setTimeout(function () { blip(f, f * 0.97, i === 2 ? 0.35 : 0.14, 'triangle', 0.08); }, i * 170); }); }
+  };
+
+  /* ---------- Efeitos ---------- */
+  function puff(x, y, n, spread, down) {
+    for (let i = 0; i < n; i++) {
+      fx.push({ x: x + (Math.random() - 0.5) * spread, y: y, vx: (Math.random() - 0.5) * 20,
+                vy: down ? 8 + Math.random() * 16 : -Math.random() * 8, life: 0.3, max: 0.3, c: 7, sz: 1 });
+    }
+  }
+  function burst(cx, cy, ci) {
+    const n = Math.round(5 + 3 * P.balloon);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, sp = 30 + Math.random() * 40;
+      fx.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.4, max: 0.4, c: i % 4 === 3 ? 7 : ci, sz: P.balloon >= 2 ? 2 : 1 });
+    }
+  }
+
+  /* ---------- Balões e combate ---------- */
+  function popBalloon(m, i) {
+    if (m.state !== 'alive' || !m.balloons[i]) return;
+    const d = balloonDims(P.balloon);
+    m.balloons[i] = false;
+    burst(m.x + balX(m, d, i) + d.bw / 2, m.y + ANCH - ropeLen() - d.H + d.bh / 2, m.bc);
+    SFX.pop();
+    if (!m.balloons[0] && !m.balloons[1]) { m.state = 'falling'; m.grounded = false; m.flapT = 0; m.blink = 0; }
+    else m.blink = GRACE;
+  }
+  function popOne(m) {
+    if (m.balloons[1]) popBalloon(m, 1); else if (m.balloons[0]) popBalloon(m, 0);
+  }
+  function plunge(m) {
+    const d = balloonDims(P.balloon);
+    for (let i = 0; i < 2; i++) if (m.balloons[i]) burst(m.x + balX(m, d, i) + d.bw / 2, m.y + ANCH - ropeLen() - d.H + d.bh / 2, m.bc);
+    const hadBalloons = m.balloons[0] || m.balloons[1];
+    onDeath(m);
+    m.balloons = [false, false]; m.state = 'plunge'; m.plopped = false; m.vx = 0; m.grounded = false; m.blink = 0; m.flapT = 0;
+    if (hadBalloons) SFX.pop();                                 /* sem balões não há o que estourar */
+    blip(420, 70, 0.8, 'triangle', 0.07);
+    if (m.ctl) hint('Cuidado com a lava!');
+  }
+  /* modo tempo: quem acertou por último (nos últimos 8 s) ganha 1 ponto; modo vidas: cada queda custa 1 vida */
+  function onDeath(m) {
+    if (opts.mode === 'lives') {
+      if (m.lives <= 0) m.out = true;                    /* "vida zero": com o contador em 0 o ratinho ainda joga; morrer agora elimina */
+      else m.lives--;
+      popups.push({ m: m, t: 0, val: m.lives, white: true, fixed: true, x: m.x, y: m.y });   /* vidas restantes, no lugar da queda */
+      m.lastAtk = null; return;
+    }
+    const a = m.lastAtk;
+    if (a && a !== m && simT - m.lastAtkT < 8) { a.score++; popups.push({ m: a, t: 0, val: a.score, white: false, fixed: false, x: 0, y: 0 }); if (a.ctl) SFX.point(); }
+    m.lastAtk = null;
+  }
+  function spawnDebris(m) {
+    const f = m.facing;
+    debris.push({ k: 'needle', x: m.x + 4 + f * 8, y: m.y + 6, vx: f * (28 + Math.random() * 22), vy: -(95 + Math.random() * 40), rot: 0, vr: f * (7 + Math.random() * 4), f: f, look: m.look, life: 2.2 });
+    debris.push({ k: 'wing', x: m.x + 4 - f * 5, y: m.y + 7, vx: -f * (22 + Math.random() * 26), vy: -(75 + Math.random() * 40), rot: 0, vr: -f * (5 + Math.random() * 4), f: f, look: m.look, life: 2.2 });
+  }
+  const COLORS = ['AZUL', 'ROSA', 'LARANJA', 'VERDE'];
+  function nameOf(m) { return COLORS[m.look]; }
+  function mkResults(key) {
+    return active().map(function (m) { return { look: m.look, name: nameOf(m), val: m[key], me: !!m.ctl, alive: !m.out }; })
+      .sort(function (a, b) { return (b.val * 2 + b.alive) - (a.val * 2 + a.alive); });   /* empate: quem ainda está no jogo vem primeiro */
+  }
+  function endMatch() {                                  /* modo tempo */
+    matchT = 0; phase = 'over'; overT = 0; overTitle = 'TEMPO ESGOTADO'; SFX.alarm();
+    results = mkResults('score');
+    const top = results.filter(function (r) { return r.val === results[0].val; });
+    overMsg = top.length > 1 ? 'EMPATE!' : (results[0].name + ' VENCEU!');
+  }
+  function checkLivesEnd() {                             /* modo vidas */
+    const act = active(), alive = act.filter(function (m) { return m.state !== 'out'; });
+    const humansAlive = alive.filter(function (m) { return m.ctl; });
+    if (humansAlive.length > 0 && (alive.length > 1 || act.length === 1)) return;
+    phase = 'over'; overT = 0; overTitle = 'FIM DE PARTIDA';
+    results = mkResults('lives');
+    if (alive.length === 1) overMsg = nameOf(alive[0]) + ' VENCEU!';
+    else if (alive.length === 0) overMsg = 'EMPATE!';
+    else overMsg = humans().length === 1 ? nameOf(humans()[0]) + ' PERDEU' : 'BOTS VENCERAM';
+    if (alive.length === 1 && alive[0].ctl) SFX.win(); else SFX.lose();
+  }
+  function crash(m) {
+    onDeath(m); spawnDebris(m);
+    m.state = 'down'; m.downT = 1.6; m.vx = 0; m.vy = 0; m.balloons = [false, false];
+    puff(m.x + 4, m.y + 7, 8, 12, false);
+    shake = 0.25;
+    if (m.landType === 'rubber') SFX.slapSoft(); else SFX.slap();
+  }
+  /* hurtbox de ataque (retângulo vermelho): 11x2 px nas linhas dos pés e da agulha, espelhada conforme a direção */
+  const ATK = { ox: 3, oy: 6, w: 11, h: 2 };
+  function attackRect(m) { return { x: m.facing > 0 ? m.x + ATK.ox : m.x + 8 - (ATK.ox + ATK.w), y: m.y + ATK.oy, w: ATK.w, h: ATK.h }; }
+  function combat(all) {
+    for (let a = 0; a < all.length; a++) {
+      const at = all[a];
+      if (!at.attack || at.state !== 'alive' || at.stabCd > 0) continue;
+      const ft = attackRect(at);
+      let done = false;
+      for (let b = 0; b < all.length && !done; b++) {
+        const tg = all[b];
+        if (tg === at || tg.state !== 'alive' || tg.blink > 0) continue;
+        const rs = rectsFor(tg);
+        for (let k = 0; k < rs.length && !done; k++) {
+          const r = rs[k];
+          if (r.k !== 'bal') continue;
+          const bx = tg.x + r.ox, by = tg.y + r.oy;
+          const hit = ft.x < bx + r.w && ft.x + ft.w > bx && ft.y < by + r.h && ft.y + ft.h > by;
+          if (hit) {
+            popBalloon(tg, r.i);
+            tg.lastAtk = at; tg.lastAtkT = simT;
+            tg.vx += at.facing * 60; tg.vy -= 22;
+            at.stabCd = 0.35;
+            hint('Boa! Estoure os dois balões para derrubar o boneco.');
+            done = true;
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------- Entrada ---------- */
+  const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowDown: 'down', KeyS: 'down', Space: 'flap', ArrowUp: 'flap', KeyW: 'flap', KeyZ: 'flap', KeyX: 'dash', KeyK: 'dash', KeyR: 'reset', KeyP: 'pop' };
+  const down = new Set();
+  const touch = { left: false, right: false, down: false, up: false };
+  let dashQ = false;
+  let flapQ = false;
+  const any = function () { for (let i = 0; i < arguments.length; i++) if (down.has(arguments[i])) return true; return false; };
+
+  function isFormTarget(t) {
+    return t && (t.tagName === 'INPUT' || t.tagName === 'BUTTON' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+  }
+  /* último método de entrada usado: define quais botões aparecem nos textos dos menus */
+  let lastInput = 'kb';                                   /* 'kb' | 'pad' | 'touch' */
+  window.addEventListener('pointerdown', function (e) { lastInput = e.pointerType === 'touch' ? 'touch' : 'kb'; }, true);
+  function padActive() {
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i]; if (!g || !g.connected) continue;
+        for (let b = 0; b < g.buttons.length; b++) if (g.buttons[b] && g.buttons[b].pressed) return true;
+        if (Math.abs(g.axes[0] || 0) > 0.6 || Math.abs(g.axes[1] || 0) > 0.6) return true;
+      }
+    } catch (e) { /* sem gamepad */ }
+    return false;
+  }
+  window.addEventListener('keydown', function (e) {
+    lastInput = 'kb';
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !isFormTarget(e.target)) { e.preventDefault(); if (!e.repeat) handleStart(); return; }
+    if (e.code === 'Backspace' && !isFormTarget(e.target)) { e.preventDefault(); if (!e.repeat && phase === 'title') toggleJoin({ type: 'kb', idx: 0 }); return; }
+    if (phase === 'title') {
+      const k = e.code;
+      if (k === 'ArrowUp' || k === 'KeyW') { e.preventDefault(); menuMove(-1); return; }
+      if (k === 'ArrowDown' || k === 'KeyS') { e.preventDefault(); menuMove(1); return; }
+      if (k === 'ArrowLeft' || k === 'KeyA') { e.preventDefault(); menuChange(-1); return; }
+      if (k === 'ArrowRight' || k === 'KeyD') { e.preventDefault(); menuChange(1); return; }
+    }
+    if (phase !== 'play') {
+      if (e.code === 'Escape' && (phase === 'paused' || phase === 'over')) toTitle();
+      if (KEYMAP[e.code]) e.preventDefault();
+      return;
+    }
+    const act = KEYMAP[e.code];
+    if (!act || isFormTarget(e.target)) return;
+    e.preventDefault();
+    if (act === 'reset') { if (!e.repeat) resetAll(); return; }
+    if (act === 'pop') { if (!e.repeat) popOne(player); return; }
+    down.add(e.code);
+    if (act === 'flap' && !e.repeat) flapQ = true;
+    if (act === 'dash' && !e.repeat) dashQ = true;
+  });
+  window.addEventListener('keyup', function (e) { down.delete(e.code); });
+  window.addEventListener('blur', function () { down.clear(); touch.left = touch.right = touch.down = false; });
+  document.addEventListener('pointerup', function () {
+    setTimeout(function () {
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'BUTTON')) a.blur();
+    }, 0);
+  });
+
+  document.getElementById('game').addEventListener('pointerdown', function (e) {
+    const r = this.getBoundingClientRect(), cx = (e.clientX - r.left) / r.width * W, cy = (e.clientY - r.top) / r.height * SCR_H - OY;
+    if (phase === 'title') {
+      if (cy >= 126 && cy < 174) { menuRow = Math.floor((cy - 126) / 16); menuChange(cx < W / 2 ? -1 : 1); }
+      else if (cy >= 178) handleStart();
+    } else if (phase === 'paused' || phase === 'over') handleStart();
+  });
+  function bindHold(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignora */ } }
+      onDown(); el.classList.add('on');
+    });
+    const up = function () { onUp(); el.classList.remove('on'); };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { el.addEventListener(ev, up); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  bindHold('btn-left', function () { touch.left = true; }, function () { touch.left = false; });
+  bindHold('btn-right', function () { touch.right = true; }, function () { touch.right = false; });
+  bindHold('btn-up', function () { touch.up = true; }, function () { touch.up = false; });
+  bindHold('btn-down', function () { touch.down = true; }, function () { touch.down = false; });
+  bindHold('btn-start', function () { handleStart(); }, function () {});
+  bindHold('btn-dash', function () { dashQ = true; }, function () {});
+  bindHold('btn-flap', function () { flapQ = true; }, function () {});
+
+  function changePlayers(d) {
+    const hs = mice.reduce(function (a, m, i) { return m.ctl ? i + 1 : a; }, 1);
+    const n = clamp(opts.bots + 1 + d, hs, 4);
+    if (n - 1 !== opts.bots) { setBots(n - 1); blip(440 + n * 80, 440 + n * 80, 0.05, 'square', 0.04); }
+  }
+  function changeTime(d) {
+    const i = clamp(TIMES.indexOf(opts.minutes) + d, 0, TIMES.length - 1);
+    if (TIMES[i] !== opts.minutes) { setMinutes(TIMES[i]); blip(500 + i * 90, 500 + i * 90, 0.05, 'square', 0.04); }
+  }
+  function changeLives(d) {
+    const i = clamp(LIVES.indexOf(opts.lives) + d, 0, LIVES.length - 1);
+    if (LIVES[i] !== opts.lives) { setLives(LIVES[i]); blip(500 + i * 90, 500 + i * 90, 0.05, 'square', 0.04); }
+  }
+  function menuMove(d) { menuRow = clamp(menuRow + d, 0, 2); blip(380, 380, 0.03, 'square', 0.03); }
+  function menuChange(d) {
+    if (menuRow === 0) changePlayers(d);
+    else if (menuRow === 1) { setMode(opts.mode === 'time' ? 'lives' : 'time'); blip(620, 620, 0.05, 'square', 0.04); }
+    else if (opts.mode === 'time') changeTime(d); else changeLives(d);
+  }
+  let padDirPrev = 0, padDirPrevY = 0, padStartPrev = false;
+  function padSelect() {
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : [];
+      let dx = 0, dy = 0;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i]; if (!g || !g.connected) continue;
+        const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+        if (ax < -0.6 || (g.buttons[14] && g.buttons[14].pressed)) dx = -1; else if (ax > 0.6 || (g.buttons[15] && g.buttons[15].pressed)) dx = 1;
+        if (ay < -0.6 || (g.buttons[12] && g.buttons[12].pressed)) dy = -1; else if (ay > 0.6 || (g.buttons[13] && g.buttons[13].pressed)) dy = 1;
+      }
+      const rx = dx !== padDirPrev ? dx : 0, ry = dy !== padDirPrevY ? dy : 0;
+      padDirPrev = dx; padDirPrevY = dy;
+      return { x: rx, y: ry };
+    } catch (e) { return { x: 0, y: 0 }; }
+  }
+  const padSelPrev = {};
+  function padSelectEdges() {                          /* botão Select de cada controle (bordas) */
+    const out = [];
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i], st = !!(g && g.connected && g.buttons[8] && g.buttons[8].pressed);
+        if (st && !padSelPrev[i]) out.push(i);
+        padSelPrev[i] = st;
+      }
+    } catch (e) { /* sem gamepad */ }
+    return out;
+  }
+  /* Select / Backspace na tela inicial: entra no jogo (próximo ratinho livre) ou sai */
+  function toggleJoin(c) {
+    const cur = mice.filter(function (m) { return m.ctl && m.ctl.type === c.type && m.ctl.idx === c.idx; })[0];
+    if (cur) { cur.ctl = null; blip(500, 250, 0.08, 'square', 0.04); return; }
+    const free = mice.filter(function (m) { return !m.ctl; })[0];
+    if (!free) return;
+    free.ctl = { type: c.type, idx: c.idx, pf: false, pd: false };
+    const slot = mice.indexOf(free);
+    if (slot > opts.bots) setBots(slot);
+    blip(500, 900, 0.08, 'square', 0.05);
+  }
+  const padStartPrevI = {};
+  function padStartPressed() {                         /* botão Start (pause) de cada controle: índice do que acabou de apertar, ou -1 */
+    let found = -1;
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i], st = !!(g && g.connected && g.buttons[9] && g.buttons[9].pressed);
+        if (st && !padStartPrevI[i] && found < 0) found = i;
+        padStartPrevI[i] = st;
+      }
+    } catch (e) { /* sem gamepad */ }
+    return found;
+  }
+  function startGame(src) {
+    try { audio(); } catch (e) { /* sem áudio */ }
+    if (!humans().length) {                                     /* só bots: quem apertou Start vira o ratinho 1 (padrão: teclado) */
+      const s = src || { type: 'kb', idx: 0 };
+      mice[0].ctl = { type: s.type, idx: s.idx, pf: false, pd: false };
+    }
+    flapQ = false; dashQ = false;
+    resetAll(); phase = 'play';
+  }
+  function toTitle() { phase = 'title'; menuRow = 0; resetAll(); }
+  /* Enter / Start: inicia, pausa, continua ou reinicia a partida */
+  function handleStart(src) {
+    if (phase === 'title') startGame(src);
+    else if (phase === 'play') { phase = 'paused'; blip(300, 200, 0.08, 'square', 0.04); }
+    else if (phase === 'paused') { phase = 'play'; blip(300, 450, 0.08, 'square', 0.04); }
+    else if (phase === 'over' && overT > 0.6) startGame();
+  }
+  /* ---------- Atualização ---------- */
+  let flapCount = 0;
+  const hintEl = document.getElementById('hint');
+  let hinted = false;
+  function hint(t) { if (!hinted) { hinted = true; hintEl.textContent = t; } }
+
+  function flap(m, dir, nb) {
+    m.vy = clamp((m.vy > 0 ? m.vy * 0.25 : m.vy) - P.flap * (nb === 1 ? 0.9 : 1), -MAX_RISE, 300);
+    if (dir) m.vx = clamp(m.vx + dir * FLAP_PUSH, -P.maxAirSpeed, P.maxAirSpeed);
+    m.grounded = false;
+    m.flapT = FLAP_ANIM;
+    m.flapCd = FLAP_CD;
+    puff(m.x + 3, m.y + 7, 2, 8, true);
+    if (m.ctl) { SFX.flap(); if (++flapCount === 1 && !hinted) hintEl.textContent = 'Bata as asas várias vezes para subir. Use ← → para guiar.'; }
+  }
+
+  function aiTarget(m) {                                 /* humano vivo mais próximo (ou qualquer um, sem humanos) */
+    let pool = humans().filter(function (o) { return o !== m && o.state === 'alive'; });
+    if (!pool.length) pool = active().filter(function (o) { return o !== m && o.state === 'alive'; });
+    let best = null, bd = 1e9;
+    pool.forEach(function (o) { const d = Math.abs(o.x - m.x) + Math.abs(o.y - m.y); if (d < bd) { bd = d; best = o; } });
+    return best;
+  }
+  function aiInput(m, dt) {
+    const a = m.ai;
+    a.t -= dt;
+    if (a.t <= 0) {
+      a.t = 1 + Math.random() * 2; a.dir = [-1, 0, 1][Math.floor(Math.random() * 3)]; a.tgt = 105 + Math.random() * 35;
+      a.chase = Math.random() < 0.6;                         /* às vezes persegue o jogador */
+    }
+    const tg = aiTarget(m);
+    if (a.chase && tg) {
+      const dx = tg.x - m.x;
+      a.dir = Math.abs(dx) < 4 ? 0 : Math.sign(dx);
+      a.tgt = clamp(tg.y - 2, 40, 175);                      /* agulha na altura dos balões do alvo */
+    }
+    const out = { dir: a.dir, flap: m.y + 8 > a.tgt && m.vy > -14, dash: 0, dashY: false };
+    if (m.state === 'alive' && !m.dashUsed && m.dashCd <= 0 && m.dashT <= 0) {   /* bots também dão dash */
+      const r = Math.random();
+      if (a.chase && tg) {
+        const dx = tg.x - m.x, dy = tg.y - m.y;
+        if (Math.abs(dy) < 22 && Math.abs(dx) > 14 && Math.abs(dx) < 70 && r < 0.05) out.dash = Math.sign(dx);
+        else if (dy > 26 && Math.abs(dx) < 12 && r < 0.04) out.dashY = true;
+      } else if (r < 0.004 && a.dir) out.dash = a.dir;
+    }
+    return out;
+  }
+
+  function endDash(m) { m.dashT = 0; m.dashV = false; m.dashU = false; }
+
+  function stepMouse(m, inp, dt) {
+    if (m.chainHeat > 0) m.chainHeat = Math.max(0, m.chainHeat - dt * P.chainCool);      /* contador oculto da corrente esfria */
+    if (m.state === 'out') return;
+    if (m.state === 'down' || m.state === 'gone') { m.downT -= dt; if (m.downT <= 0) respawn(m); return; }
+    if (m.state === 'plunge') {
+      m.vy = Math.min(m.vy + P.gravity * 1.0 * dt, 50); m.y += m.vy * dt;
+      const feet = m.y + ANCH + 10, cx = m.x + 4;
+      if (feet >= 216 && !m.plopped) {                          /* tocou a lava: plop + respingo */
+        m.plopped = true; m.sinkT = 0; SFX.plop();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6, sp = 35 + Math.random() * 45;
+          fx.push({ x: cx + (Math.random() - 0.5) * 6, y: 215, vx: Math.cos(a) * sp * 0.6, vy: Math.sin(a) * sp, g: 260, life: 0.55, max: 0.55, c: [8, 9, 10][i % 3], sz: 1 });
+        }
+      }
+      if (m.plopped && m.y < H) {                               /* afundando: bolhas e fagulhas subindo */
+        m.sinkT -= dt;
+        if (m.sinkT <= 0) {
+          m.sinkT = 0.07;
+          fx.push({ x: cx + (Math.random() - 0.5) * 10, y: 216 + Math.random() * 3, vx: (Math.random() - 0.5) * 14, vy: -(14 + Math.random() * 22), g: 90, life: 0.45, max: 0.45, c: Math.random() < 0.5 ? 10 : 9, sz: Math.random() < 0.3 ? 2 : 1 });
+        }
+      }
+      if (m.y > H + 4) { m.state = 'gone'; m.downT = 1.0; }
+      return;
+    }
+    if (m.blink > 0) m.blink -= dt;
+    if (m.stabCd > 0) m.stabCd -= dt;
+    if (m.dashCd > 0) m.dashCd -= dt;
+    if (m.dashUsed && m.dashCd <= 0 && m.dashT <= 0 && m.grounded && m.state === 'alive') rechargeDash(m);
+    if (m.dashUsed && m.state === 'alive' && (m.dashReload -= dt) <= 0) rechargeDash(m);   /* também recarrega sozinho em 1,5 s */
+    if (m.bumpCd > 0) m.bumpCd -= dt;
+    if (m.state !== 'alive') { endDash(m); m.dashUsed = false; }
+    const alive = m.state === 'alive';
+    const nb = alive ? (m.balloons[0] ? 1 : 0) + (m.balloons[1] ? 1 : 0) : 0;
+    m.cen = approach(m.cen, nb === 1 ? 1 : 0, 7 * dt);
+    const dir = alive ? inp.dir : 0;
+    if (alive && inp.dashY && !m.dashUsed && m.dashCd <= 0 && m.dashT <= 0) {
+      m.dashT = DASH_TIME_V; m.dashCd = DASH_CD; m.dashUsed = true; m.dashReload = DASH_RELOAD; m.dashV = true; m.dashU = false; m.dashDir = m.facing;
+      puff(m.x + 4, m.y - 1, 4, 4, false);
+      if (m.ctl) SFX.dash();
+    }
+    if (alive && inp.dashU && !m.dashUsed && m.dashCd <= 0 && m.dashT <= 0) {
+      m.dashT = DASH_TIME_U; m.dashCd = DASH_CD; m.dashUsed = true; m.dashReload = DASH_RELOAD; m.dashV = false; m.dashU = true; m.dashDir = m.facing;
+      puff(m.x + 4, m.y + 8, 4, 4, true);
+      if (m.ctl) SFX.dash();
+    }
+    if (alive && inp.dash && !m.dashUsed && m.dashCd <= 0 && m.dashT <= 0) {
+      m.dashT = DASH_TIME; m.dashCd = DASH_CD; m.dashUsed = true; m.dashReload = DASH_RELOAD; m.dashV = false; m.dashU = false; m.dashDir = inp.dash; m.facing = inp.dash;
+      puff(m.x + 4 - inp.dash * 3, m.y + 6, 4, 4, false);
+      if (m.ctl) SFX.dash();
+    }
+    if (dir) m.facing = dir;
+    if (m.flapCd > 0) m.flapCd -= dt;
+    if (alive && inp.flap && m.flapCd <= 0) flap(m, dir, nb);
+    if (m.flapT > 0) m.flapT = Math.max(0, m.flapT - dt);
+
+    if (m.grounded) {
+      if (dir) m.vx += dir * GROUND_ACCEL * dt; else m.vx = approach(m.vx, 0, GROUND_FRICTION * dt);
+      if (Math.abs(m.vx) > walkSpeed()) m.vx = approach(m.vx, Math.sign(m.vx) * walkSpeed(), GROUND_FRICTION * dt);
+    } else {
+      const lim = P.maxAirSpeed;
+      if (Math.abs(m.vx) > lim) {                           /* inércia: a velocidade da corrida/dash vai sumindo aos poucos */
+        if (dir && Math.sign(m.vx) !== dir) m.vx += dir * P.airAccel * dt;
+        if (Math.abs(m.vx) > lim) m.vx = approach(m.vx, Math.sign(m.vx) * lim, INERTIA_DECAY * dt);
+      } else {
+        if (dir) m.vx += dir * P.airAccel * dt; else m.vx = approach(m.vx, 0, P.airDrag * dt);
+        m.vx = clamp(m.vx, -lim, lim);
+      }
+    }
+    const gmul = nb === 2 ? 1 : nb === 1 ? 1.45 : 1.75;
+    m.vy = clamp(m.vy + P.gravity * gmul * dt, -MAX_RISE, nb === 0 ? 300 : 143);
+    if (m.dashT > 0) {
+      m.dashT -= dt;
+      if (m.dashV) { m.vy = DASH_SPEED; m.vx *= 0.9; } else if (m.dashU) { m.vy = -DASH_SPEED; m.vx *= 0.9; } else { m.vx = m.dashDir * DASH_SPEED * Math.cos(DASH_ANG); m.vy = DASH_SPEED * Math.sin(DASH_ANG); }
+      if (Math.random() < 0.7) fx.push({ x: m.x + 4 - m.dashDir * 3, y: m.y + 2 + Math.random() * 5, vx: 0, vy: 0, life: 0.18, max: 0.18, c: 7, sz: 1 });
+      if (m.dashT <= 0) {
+        if (m.dashV) m.vy = Math.min(m.vy, 60); else if (m.dashU) m.vy = Math.max(m.vy, -60);
+        else { m.vx = m.dashDir * Math.min(Math.abs(m.vx), 130); m.vy = Math.min(m.vy, 30); }
+        m.dashV = false; m.dashU = false;
+      }
+    }
+
+    /* eixo X */
+    const rects = rectsFor(m, true);
+    const dirX = Math.sign(m.vx);
+    const px0 = m.x, pend = [];                        /* posição anterior: define de que lado a colisão deve ser resolvida */
+    m.x += m.vx * dt;
+    let hitX = null, bodyWall = false;
+    if (dirX !== 0) {
+      for (let i = 0; i < solids.length; i++) {
+        const sd = solids[i];
+        for (let k = 0; k < rects.length; k++) {
+          const r = rects[k];
+          if (r.k === 'bal' && !m.balloons[r.i]) continue;
+          if (!overlaps(m, r, sd, 0)) continue;
+          const pl = px0 + r.ox;                          /* só resolve de lado se ele estava fora da plataforma antes de andar */
+          if (dirX > 0 ? pl + r.w > sd.x + 0.01 : pl < sd.x + sd.w - 0.01) { pend.push([sd, r]); continue; }
+          m.x = dirX > 0 ? sd.x - (r.ox + r.w) : sd.x + sd.w - r.ox;
+          if (r.k === 'body') bodyWall = true;
+          if (!hitX || sd.t === 'rubber') hitX = sd;
+        }
+      }
+    }
+    if (hitX) {
+      if (hitX.t === 'rubber') { m.vx = -dirX * Math.max(Math.abs(m.vx), 52); hitX.flash = 0.12; SFX.boing(); endDash(m); rechargeDash(m); }
+      else m.vx = m.grounded ? 0 : -m.vx * 0.35;
+    }
+
+    /* eixo Y */
+    const vyb = m.vy, wasGrounded = m.grounded;
+    let landed = null, bonked = null, balBrick = false;
+    const py0 = m.y;
+    m.y += m.vy * dt;
+    m.grounded = false;
+    for (let i = 0; i < solids.length; i++) {
+      const sd = solids[i];
+      for (let k = 0; k < rects.length; k++) {
+        const r = rects[k];
+        if (r.k === 'bal' && !m.balloons[r.i]) continue;
+        if (!overlaps(m, r, sd, 0)) continue;
+        if (vyb > 0) {
+          if (r.k !== 'body') continue;
+          if (py0 + r.oy + r.h > sd.y + 0.01) { pend.push([sd, r]); continue; }   /* não estava acima: não é pouso */
+          m.y = sd.y - (r.oy + r.h);
+          if (!landed || sd.t === 'rubber') landed = sd;
+        } else if (vyb < 0) {
+          if (py0 + r.oy < sd.y + sd.h - 0.01) { pend.push([sd, r]); continue; }   /* não estava abaixo: não é batida por baixo */
+          m.y = sd.y + sd.h - r.oy;
+          if (r.k === 'body' && sd.t !== 'chain') bodyWall = true;
+          if (r.k === 'bal' && sd.t === 'brick') balBrick = true;
+          if (!bonked || sd.t === 'rubber') bonked = sd;
+        }
+      }
+    }
+    for (let i = 0; i < pend.length; i++) {              /* raspões: empurra pelo caminho mais curto (sem atravessar a plataforma) */
+      const sd = pend[i][0], r = pend[i][1];
+      if (!overlaps(m, r, sd, 0)) continue;
+      const dl = m.x + r.ox + r.w - sd.x, dr = sd.x + sd.w - (m.x + r.ox), du = m.y + r.oy + r.h - sd.y, dd = sd.y + sd.h - (m.y + r.oy);
+      const mn = Math.min(dl, dr, du, dd);
+      if (mn === du) { m.y -= du; if (r.k === 'body' && m.vy > 0) { m.vy = 0; m.grounded = true; m.landType = sd.t; } }
+      else if (mn === dd) { m.y += dd; if (m.vy < 0) m.vy = 0; }
+      else if (mn === dl) { m.x -= dl; if (m.vx > 0) m.vx = 0; }
+      else { m.x += dr; if (m.vx < 0) m.vx = 0; }
+    }
+    if (landed) {
+      if (landed.t === 'rubber') {
+        landed.flash = 0.12; SFX.boing(); endDash(m); rechargeDash(m);
+        if (alive) m.vy = -clamp(Math.max(vyb * 0.95, 100), 0, 175);
+        else { m.vy = -vyb * 0.55; if (-m.vy < 34) { m.vy = 0; m.grounded = true; } }
+      } else { m.vy = 0; m.grounded = true; }
+      m.landType = landed.t;
+    }
+    if (bonked) {
+      if (bonked.t === 'rubber') { m.vy = Math.max(Math.abs(vyb) * 0.8, 45); bonked.flash = 0.12; SFX.boing(); endDash(m); rechargeDash(m); }
+      else if (bonked.t === 'chain') {                       /* corrente: empurra de volta para baixo, sem recarregar o dash */
+        m.chainHeat = Math.min(25, (m.chainHeat || 0) + 1);   /* cada batida na corrente conta 1; a força cresce exponencialmente */
+        const heatMul = Math.pow(2, (m.chainHeat - 1) / 10);    /* distância (∝ vy²) dobra a cada 5 batidas seguidas */
+        m.vy = Math.min(420, Math.max(Math.abs(vyb) * 0.8, 45) * P.chainSlap * heatMul); endDash(m);
+        m.vx += (Math.random() < 0.5 ? -1 : 1) * 14;          /* empurrão leve em direção horizontal aleatória */
+        for (let i = 0; i < chains.length; i++) {              /* onda: vários elos se mexem, com atraso crescente */
+          const dist = Math.abs(chains[i].x + 4 - (m.x + 4));
+          if (dist < 48) chains[i].hit = { t0: clock + dist * 0.003, amp: dist < 12 ? 2 : dist < 28 ? 1.6 : 1 };
+        }
+        if (m.ctl) SFX.chainSample();      /* som original da corrente (SFX.chainNovo guarda o clink baseado no WAV) */
+      }
+      else if (balBrick) { m.vy = Math.max(Math.abs(vyb) * 0.8, 45) * 0.5; SFX.bonk(); }   /* balões na terra: metade do quique da gosma */
+      else { m.vy = -vyb * 0.35; SFX.bonk(); }
+    }
+    if (bodyWall && m.dashCd <= 0) rechargeDash(m);
+    if (m.grounded && !wasGrounded && vyb > 52 && alive) { puff(m.x + 4, m.y + 7, 3, 8, false); if (m.ctl) SFX.land(); }
+
+    if (m.x + 4 < 0) m.x += W; else if (m.x + 4 >= W) m.x -= W;
+
+    /* espinhos estouram balões (também em contato parado) */
+    if (alive && m.blink <= 0) {
+      const rs = rectsFor(m);
+      let popped = false;
+      for (let k = 0; k < rs.length && !popped; k++) {
+        if (rs[k].k !== 'bal') continue;
+        for (let i = 0; i < spikes.length; i++) {
+          if (overlaps(m, rs[k], spikes[i], 1)) { popBalloon(m, rs[k].i); popped = true; if (m.ctl) hint('Espinhos estouram balões!'); break; }
+        }
+      }
+    }
+
+    m.ba.p = m.ba.c;                                       /* balão 2 segue o balão 1 com 1 passo de atraso */
+    m.ba.c = { l: clamp(Math.round(-m.vx / 28), -2, 2), d: clamp(Math.round(-m.vy / 70), -1, 1) };
+
+    if (alive || m.state === 'falling') {
+      for (let i = 0; i < pits.length; i++) if (overlaps(m, rects[0], pits[i], 0)) { plunge(m); return; }
+    }
+    if (m.state === 'falling' && m.grounded) crash(m);
+    if (m.grounded && Math.abs(m.vx) > 6) m.walkT += dt; else m.walkT = 0;
+  }
+
+  /* choque corpo a corpo (só as hitboxes dos corpos, sem os balões): leve quique */
+  function bodyBounce(all) {
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j];
+      if (a.state !== 'alive' || b.state !== 'alive') continue;
+      const ra = rectsFor(a)[0], rb = rectsFor(b)[0];
+      const ax = a.x + ra.ox, ay = a.y + ra.oy, bx = b.x + rb.ox, by = b.y + rb.oy;
+      const ox = Math.min(ax + ra.w, bx + rb.w) - Math.max(ax, bx);
+      const oy = Math.min(ay + ra.h, by + rb.h) - Math.max(ay, by);
+      if (ox <= 0 || oy <= 0) continue;
+      if (ox <= oy) {
+        const s = ax + ra.w / 2 < bx + rb.w / 2 ? -1 : 1;     /* a vai para o lado s */
+        a.x += s * ox / 2; b.x -= s * ox / 2;
+        a.vx = s * Math.max(Math.abs(a.vx) * 0.5, 50); b.vx = -s * Math.max(Math.abs(b.vx) * 0.5, 50);
+      } else {
+        const s = ay + ra.h / 2 < by + rb.h / 2 ? -1 : 1;     /* -1: a está em cima */
+        a.y += s * oy / 2; b.y -= s * oy / 2;
+        a.vy = s * 70; b.vy = -s * 70;
+      }
+      endDash(a); endDash(b);
+      if (a.bumpCd <= 0 && b.bumpCd <= 0) { a.bumpCd = b.bumpCd = 0.15; puff((ax + bx) / 2 + 3, (ay + by) / 2 + 3, 3, 4, false); if (a.ctl || b.ctl) SFX.boing(); }
+    }
+  }
+
+  function humanInput(m) {
+    const c = m.ctl; let l = false, r = false, dn = false, up = false, fq = false, dq = false;
+    if (c.type === 'kb') {
+      l = any('ArrowLeft', 'KeyA') || touch.left; r = any('ArrowRight', 'KeyD') || touch.right;
+      dn = any('ArrowDown', 'KeyS') || touch.down; up = any('ArrowUp', 'KeyW') || touch.up;
+      fq = flapQ; dq = dashQ; flapQ = false; dashQ = false;
+    } else {
+      try {
+        const g = (navigator.getGamepads ? navigator.getGamepads() : [])[c.idx];
+        if (g && g.connected) {
+          const ax = g.axes[0] || 0, ay = g.axes[1] || 0, bt = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); };
+          l = ax < -0.4 || bt(14); r = ax > 0.4 || bt(15); dn = ay > 0.6 || bt(13); up = ay < -0.6 || bt(12);
+          const f = bt(0) || bt(1), d = bt(2) || bt(3);
+          fq = f && !c.pf; c.pf = f; dq = d && !c.pd; c.pd = d;
+        }
+      } catch (e) { /* sem gamepad */ }
+    }
+    const inp = { dir: (r ? 1 : 0) - (l ? 1 : 0), flap: fq, dash: 0, dashY: false, dashU: false };
+    if (dq) { if (dn) inp.dashY = true; else if (up) inp.dashU = true; else inp.dash = inp.dir || m.facing; }
+    return inp;
+  }
+  function step(dt) {
+    const all = active();
+    all.forEach(function (m) { stepMouse(m, m.ctl ? humanInput(m) : aiInput(m, dt), dt); });
+    bodyBounce(all);
+    combat(all);
+    for (let i = debris.length - 1; i >= 0; i--) {                 /* agulha e asa caem em arco */
+      const q = debris[i];
+      q.life -= dt; q.vy += P.gravity * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+      for (let k = 0; k < solids.length; k++) {
+        const sd = solids[k];
+        if (sd.t === 'chain' || sd.t === 'wall') continue;
+        if (q.x > sd.x && q.x < sd.x + sd.w && q.y > sd.y && q.y < sd.y + 4 && q.vy > 0) { q.y = sd.y - 0.5; q.vy *= -0.3; q.vx *= 0.6; q.vr *= 0.4; }
+      }
+      if (q.life <= 0 || q.y > H + 10) debris.splice(i, 1);
+    }
+    simT += dt;
+    for (let i = popups.length - 1; i >= 0; i--) { popups[i].t += dt; if (popups[i].t > 1) popups.splice(i, 1); }
+    if (opts.mode === 'time') {
+      const pc = Math.ceil(matchT); matchT -= dt;
+      if (matchT > 0 && matchT <= 10 && Math.ceil(matchT) !== pc) SFX.tick(Math.ceil(matchT) % 2);
+      if (matchT <= 0) endMatch();
+    }
+    else checkLivesEnd();
+
+    for (let i = 0; i < solids.length; i++) if (solids[i].flash > 0) solids[i].flash = Math.max(0, solids[i].flash - dt);
+    if (shake > 0) shake = Math.max(0, shake - dt);
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const q = fx[i];
+      q.life -= dt; q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.life <= 0) fx.splice(i, 1);
+    }
+  }
+
+  /* ---------- Desenho ---------- */
+  function wingFrame(m) {
+    if (m.state === 'falling' || m.state === 'plunge') return Math.floor(clock * 12) % 2 ? 'up' : 'mid';
+    if (m.state === 'down') return 'down';
+    if (m.flapT > 0) {
+      const el = FLAP_ANIM - m.flapT;
+      return el < 0.08 ? 'up' : el < 0.14 ? 'mid' : 'down';
+    }
+    if (m.grounded) return 'down';
+    if (m.vy < -14) return 'down';
+    if (m.vy > 40) return 'up';
+    return 'mid';
+  }
+
+  const rings = [];
+  function rechargeDash(m) {
+    if (!m.dashUsed || m.state !== 'alive') return;
+    m.dashUsed = false; rings.push({ m: m, t0: clock });
+    if (m.ctl) blip(700, 900, 0.05, 'square', 0.03);
+  }
+  /* recarga do dash: 3 quadros de 0,05 s — círculo de fora encolhendo até o centro, piscada na cor do ratinho e faíscas lineares */
+  const RING_FR = 0.05, RING_R = [9, 5, 2];
+  function circlePx(cx, cy, rad) {
+    let x = rad, y = 0, e = 1 - rad;
+    while (x >= y) {
+      [[x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]].forEach(function (o) { ctx.fillRect(cx + o[0], cy + o[1], 1, 1); });
+      y++;
+      if (e < 0) e += 2 * y + 1; else { x--; e += 2 * (y - x) + 1; }
+    }
+  }
+  function ringFrame(m) {                                    /* quadro atual da recarga (0..2) ou -1 */
+    for (let i = 0; i < rings.length; i++) if (rings[i].m === m) { const k = Math.floor((clock - rings[i].t0) / RING_FR); if (k >= 0 && k < 3) return k; }
+    return -1;
+  }
+  function drawRings() {
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i], m = r.m, k = Math.floor((clock - r.t0) / RING_FR);
+      if (k >= 3) { rings.splice(i, 1); continue; }
+      if (m.state === 'gone') continue;
+      const cx = Math.round(m.x + 4), cy = Math.round(m.y + 4), col = LOOKS[m.look].body;
+      ctx.fillStyle = col; circlePx(cx, cy, RING_R[k]);
+      if (k === 2) {                                         /* partículas lineares saindo do centro */
+        for (let a = 0; a < 8; a++) {
+          const ang = a * Math.PI / 4 + Math.PI / 8, c = Math.cos(ang), sn = Math.sin(ang);
+          linePts(Math.round(cx + c * 5), Math.round(cy + sn * 5), Math.round(cx + c * 10), Math.round(cy + sn * 10)).forEach(function (q) { ctx.fillRect(q[0], q[1], 1, 1); });
+        }
+      }
+    }
+  }
+  const tintCache = new WeakMap();
+  function tinted(f, color) {
+    let o = tintCache.get(f);
+    if (!o) { o = {}; tintCache.set(f, o); }
+    if (!o[color]) {
+      const t = document.createElement('canvas'); t.width = f.width; t.height = f.height;
+      const c = t.getContext('2d'); c.drawImage(f, 0, 0);
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = color; c.fillRect(0, 0, f.width, f.height);
+      o[color] = t;
+    }
+    return o[color];
+  }
+  /* "vida zero" (modo vidas, contador em 0): o ratinho segue no jogo e pisca devagar em vermelho (0,6 s ligado, 0,6 s desligado); morrer agora elimina */
+  function zeroLifeFlash(m) { return opts.mode === 'lives' && m.lives === 0 && !m.out && (clock % 1.2) < 0.6; }
+  let curGA = 1;                                          /* opacidade atual do ratinho (50% na fase "fantasma" da piscada) */
+  function drawMouseAt(m, x) {
+    curGA = (m.blink > 0 && Math.floor(m.blink * 16) % 2 === 0) ? 0.5 : 1;   /* piscada: alterna normal / 50% transparente */
+    ctx.globalAlpha = curGA;
+    drawMouseAtRaw(m, x);
+    ctx.globalAlpha = 1; curGA = 1;
+  }
+  function drawMouseAtRaw(m, x) {
+    if (m.state === 'gone' || m.state === 'out') return;
+    const y = m.y, hx = Math.round(x + 4), hy = Math.round(y + ANCH);
+
+    if (m.state === 'alive') {
+      const d = balloonDims(P.balloon), ky = hy - ropeLen();
+      for (let i = 0; i < 2; i++) {
+        if (!m.balloons[i]) continue;
+        const an = i ? m.ba.p : m.ba.c;
+        const bxl = hx - 4 + balX(m, d, i) + an.l, byy = ky + an.d;
+        if (ropeLen() > 0) linePts(bxl + Math.floor(d.bw / 2), byy, hx + Math.round((i ? 1 : -1) * (1 - m.cen)), hy).forEach(function (p) { ctx.fillStyle = PAL[6]; ctx.fillRect(p[0], p[1], 1, 1); });
+        ctx.drawImage(balloonSprite(m.bc, P.balloon), bxl, byy - d.H);
+      }
+    }
+
+    const isDown = m.state === 'down', dead = isDown || m.state === 'falling' || m.state === 'plunge';
+    const legs = m.grounded && Math.abs(m.vx) > 6 ? Math.floor(m.walkT / 0.11) % 2 : 0;
+    const idle = m.state === 'alive' && m.grounded && Math.abs(m.vx) < 6;
+    const blinkNow = idle && ((clock + m.look * 1.37) % 3.2) < 0.13;
+    const f = getFrame(m.look, wingFrame(m), legs, dead, blinkNow, isDown);
+    ctx.save();
+    if (isDown) {
+      ctx.translate(Math.round(x + 4), Math.round(y + 4));
+      ctx.scale(m.facing, -1);
+      ctx.drawImage(f, -(BX + 4), -(BY + 4));
+      if (zeroLifeFlash(m)) { ctx.globalAlpha = 0.875 * curGA; ctx.drawImage(tinted(f, PAL[8]), -(BX + 4), -(BY + 4)); ctx.globalAlpha = curGA; }
+    } else {
+      ctx.translate(Math.round(x + 4), Math.round(y));
+      ctx.scale(m.facing, 1);
+      ctx.drawImage(ringFrame(m) === 2 ? tinted(f, LOOKS[m.look].body) : f, -(BX + 4), -BY);
+      if (zeroLifeFlash(m) && ringFrame(m) !== 2) { ctx.globalAlpha = 0.875 * curGA; ctx.drawImage(tinted(f, PAL[8]), -(BX + 4), -BY); ctx.globalAlpha = curGA; }   /* vida zero: pisca vermelho devagar */
+    }
+    ctx.restore();
+
+    if (isDown) {
+      ctx.fillStyle = PAL[10];
+      for (let k = 0; k < 3; k++) {
+        const a = clock * 5 + k * 2.1;
+        ctx.fillRect(Math.round(hx + Math.cos(a) * 5), Math.round(y - 1 + Math.sin(a) * 2), 1, 1);
+      }
+    }
+  }
+  function drawMouse(m) {
+    drawMouseAt(m, m.x);
+    if (m.x + 4 < 30) drawMouseAt(m, m.x + W);
+    else if (m.x + 4 > W - 30) drawMouseAt(m, m.x - W);
+    if (opts.hitbox) {
+      ctx.strokeStyle = PAL[11]; ctx.lineWidth = 1;
+      rectsFor(m).forEach(function (r) {
+        ctx.strokeRect(Math.round(m.x + r.ox) + 0.5, Math.round(m.y + r.oy) + 0.5, Math.round(r.w) - 1, Math.round(r.h) - 1);
+      });
+      if (m.attack && m.state === 'alive') {
+        const f = attackRect(m);
+        ctx.strokeStyle = PAL[8];
+        ctx.strokeRect(Math.round(f.x) + 0.5, Math.round(f.y) + 0.5, f.w - 1, f.h - 1);
+      }
+    }
+  }
+
+
+  /* ---------- Texto do jogo: Press Start 2P (fonte grátis do Google Fonts) ---------- */
+  const PS2P = '"Press Start 2P", "Courier New", monospace';
+  const textCache = new Map();
+  try { document.fonts.load('8px "Press Start 2P"').then(function () { textCache.clear(); }); document.fonts.load('16px "Press Start 2P"').then(function () { textCache.clear(); }); } catch (e) { /* usa a fonte reserva */ }
+  function textW(str, px) { return str.length * (px + 1) - 1; }     /* +1 px de espaço entre letras (kerning) */
+  /* texto nítido: renderiza uma vez e remove o anti-aliasing (sem bordas borradas) */
+  /* glifos da Press Start 2P (8x8) embutidos: o texto é desenhado pixel a pixel, igual em qualquer navegador */
+  const GLYPHS = {"0":"384cc6c6c6643800","1":"1838181818187e00","2":"7cc60e3c78e0fe00","3":"7e0c183c06c67c00","4":"1c3c6cccfe0c0c00","5":"fcc0fc0606c67c00","6":"3c60c0fcc6c67c00","7":"fec60c1830303000","8":"78c4e4789e867c00","9":"7cc6c67e060c7800","!":"3838383030003000","\"":"6c6c6c0000000000","#":"6cfe6c6c6cfe6c00","$":"107cd07c16fc1000","%":"62a4c810264a8c00","&":"70d8d870dacc7e00","'":"3030300000000000","(":"0c18303030180c00",")":"6030181818306000","*":"006c38fe386c0000","+":"0018187e18180000",",":"0000000000303060","-":"0000007e00000000",".":"0000000000303000","/":"0204081020408000",":":"0030300030300000",";":"0030300030306000","<":"0c18306030180c00","=":"0000fe00fe000000",">":"6030180c18306000","?":"7cfec60c38003800","@":"7c82baaabe807c00","A":"386cc6c6fec6c600","B":"fcc6c6fcc6c6fc00","C":"3c66c0c0c0663c00","D":"f8ccc6c6c6ccf800","E":"fec0c0fcc0c0fe00","F":"fec0c0fcc0c0c000","G":"3e60c0cec6663e00","H":"c6c6c6fec6c6c600","I":"7e18181818187e00","J":"0606060606c67c00","K":"c6ccd8f0f8dcce00","L":"6060606060607e00","M":"c6eefed6d6c6c600","N":"c6e6f6decec6c600","O":"7cc6c6c6c6c67c00","P":"fcc6c6c6fcc0c000","Q":"7cc6c6c6decc7a00","R":"fcc6c6cef8dcce00","S":"7cc6c07c06c67c00","T":"7e18181818181800","U":"c6c6c6c6c6c67c00","V":"c6c6c6ee7c381000","W":"d6d6d6d6feee4400","X":"c6c66c386cc6c600","Y":"6666663c18181800","Z":"fe0e1c3870e0fe00","[":"3c30303030303c00","\\":"8040201008040200","]":"7818181818187800","^":"386c000000000000","_":"00000000000000fe","`":"1008000000000000","a":"00007c067ec67e00","b":"c0c0fcc6c6c67c00","c":"00007ec0c0c07e00","d":"06067ec6c6c67e00","e":"00007cc6fec07c00","f":"0e187e1818181800","g":"00007ec6c67e067c","h":"c0c0fcc6c6c6c600","i":"1800381818187e00","j":"0c001c0c0c0c0c78","k":"c0c0c6ccf8ccc600","l":"3818181818187e00","m":"0000fcb6b6b6b600","n":"0000fcc6c6c6c600","o":"00007cc6c6c67c00","p":"0000fcc6c6fcc0c0","q":"00007ec6c67e0606","r":"00006e7060606000","s":"00007cc07c06fc00","t":"18187e1818181800","u":"0000c6c6c6c67e00","v":"00006666663c1800","w":"0000d6d6d6d66c00","x":"0000c66c386cc600","y":"0000c6c6c67e067c","z":"0000fe1c3870fe00","{":"0c18183018180c00","|":"1818181818181800","}":"6030301830306000","~":"000070ba1c000000"};
+  function crispText(str, px, color) {
+    const key = str + '|' + px + '|' + color;
+    let cv = textCache.get(key);
+    if (cv) return cv;
+    cv = document.createElement('canvas'); cv.width = str.length * (px + 1) + 2; cv.height = px + 2;
+    const g = cv.getContext('2d'); g.fillStyle = color;
+    for (let i = 0; i < str.length; i++) {
+      const hex = GLYPHS[str[i]]; if (!hex) continue;
+      for (let r = 0; r < 8; r++) {
+        const bits = parseInt(hex.substr(r * 2, 2), 16);
+        const y0 = Math.round(r * px / 8), y1 = Math.round((r + 1) * px / 8);
+        for (let c = 0; c < 8; c++) {
+          if (!(bits & (1 << (7 - c)))) continue;
+          const x0 = i * (px + 1) + Math.round(c * px / 8), x1 = i * (px + 1) + Math.round((c + 1) * px / 8);
+          g.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+      }
+    }
+    if (textCache.size > 300) textCache.clear();
+    textCache.set(key, cv);
+    return cv;
+  }
+  function drawText(g, str, x, y, px, color) { g.drawImage(crispText(str, px, color), Math.round(x), Math.round(y)); }
+  function drawTextC(g, str, y, px, color, shadow) {
+    const x = Math.round((W - textW(str, px)) / 2);
+    if (shadow) drawText(g, str, x, y + Math.round(px / 8), px, shadow);
+    drawText(g, str, x, y, px, color);
+  }
+
+  /* HUD minimalista, igual ao do PS2: sem tarja. O relógio fica como sempre foi; as pontuações (ou corações e vidas) vêm embaixo dele,
+     na cor de cada ratinho, em casas de largura fixa, como numa fonte monoespaçada (máximo 99 pontos e 9 vidas na tela). */
+  const HUD_X = 18, HUD_Y = 16;                       /* posição do relógio no campo (a margem do PS2 compensa o overscan da TV) */
+  /* dígitos 0-9 da fonte Micro 5 (Google Fonts, SIL Open Font License 1.1), 5 linhas; o bit 4 é o pixel da esquerda */
+  const MICRO_ROWS = [[7, 5, 5, 5, 7], [6, 2, 2, 2, 2], [7, 1, 7, 4, 7], [7, 1, 3, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
+  const MICRO_W = [3, 2, 3, 3, 3, 3, 3, 3, 3, 3];
+  function drawMicro(str, x, y, color) {
+    ctx.fillStyle = color;
+    let cx = x;
+    for (let i = 0; i < str.length; i++) {
+      const d = str.charCodeAt(i) - 48;
+      if (d < 0 || d > 9) continue;
+      for (let r = 0; r < 5; r++) for (let c = 0; c < MICRO_W[d]; c++) if (MICRO_ROWS[d][r] & (4 >> c)) ctx.fillRect(cx + c, y + r, 1, 1);
+      cx += MICRO_W[d] + 1;
+    }
+  }
+  const HEART5 = ['XX.XX', 'XXXXX', 'XXXXX', '.XXX.', '..X..'];
+  function drawHeart5(x, y) {
+    ctx.fillStyle = PAL[8];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (HEART5[r][c] === 'X') ctx.fillRect(x + c, y + r, 1, 1);
+  }
+  const CHEV5 = ['..X..', '.X.X.', 'X...X'];            /* seta ^ (pontos); invertida, v (vidas restantes) */
+  function drawChevron(x, y, up, color) {
+    ctx.fillStyle = color;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) if (CHEV5[up ? r : 2 - r][c] === 'X') ctx.fillRect(x + c, y + r, 1, 1);
+  }
+  function drawHud() {
+    let y = HUD_Y;
+    if (opts.mode === 'time') {
+      const t = Math.max(0, Math.ceil(matchT)), ts = Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+      const low = t <= 10 && phase === 'play' && Math.floor(clock * 3) % 2 === 0;
+      drawText(ctx, ts, HUD_X, y, 8, low ? PAL[8] : PAL[7]);
+      y += 10;                                          /* os pontos ficam embaixo do relógio */
+    }
+    /* casa de 2 dígitos (3+1+3 = 7 px) a cada 9 px: 4 ratinhos ocupam 34 px, cabendo sob o relógio (35).
+       No modo vidas a casa leva o coração (5) + 1 + 1 dígito, a cada 11 px. Número alinhado à esquerda da casa. */
+    const pitch = opts.mode === 'time' ? 9 : 11;
+    active().forEach(function (m, i) {
+      const x = HUD_X + i * pitch, col = LOOKS[m.look].body;
+      ctx.globalAlpha = m.state === 'out' ? 0.3 : 1;
+      if (opts.mode === 'time') drawMicro(String(Math.min(m.score, 99)), x, y, col);
+      else { drawHeart5(x, y); drawMicro(String(Math.min(m.lives, 9)), x + 6, y, zeroLifeFlash(m) ? PAL[8] : col); }   /* vida zero: o número pisca junto com o ratinho */
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  function drawOverlay() {
+    ctx.fillStyle = PAL[0]; ctx.globalAlpha = 0.72; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    const blinkOn = Math.floor(clock * 2) % 2 === 0;
+    if (phase === 'title') {
+      active().forEach(function (m) {                            /* ratinho de cada vaga ativa, com a origem do controle */
+        const sl = mice.indexOf(m), cx = 64 + sl * 64;
+        ctx.drawImage(getFrame(m.look, 'mid', 0, false, false, false), 0, 0, 24, 20, cx - 32, 34 + Math.round(Math.sin(clock * 3 + sl) * 2), 48, 40);
+        const lab = function (t, y, col) { drawText(ctx, t, cx - Math.round(textW(t, 8) / 2), y, 8, col); };
+        if (!m.ctl) lab('BOT', 27, PAL[13]);
+        else if (m.ctl.type === 'kb') lab('TECLADO', 27, PAL[7]);
+        else lab('PAD ' + (m.ctl.idx + 1), 27, PAL[7]);
+      });
+      const T = 'RATMOSPHERE', tx = Math.round((W - textW(T, 16)) / 2);      /* letras ondulando com atraso entre si */
+      for (let i = 0; i < T.length; i++) {
+        const lx = tx + i * 17, ly = 86 + Math.round(Math.sin(clock * 3 - i * 0.55) * 4);
+        drawText(ctx, T[i], lx, ly + 2, 16, PAL[8]);
+        drawText(ctx, T[i], lx, ly, 16, PAL[10]);
+      }
+      const n = opts.bots + 1;
+      const rows = [n + (n === 1 ? ' JOGADOR' : ' JOGADORES'), 'MODO ' + (opts.mode === 'time' ? 'TEMPO' : 'VIDAS'), opts.mode === 'time' ? opts.minutes + ' MIN' : opts.lives + ' VIDAS'];
+      rows.forEach(function (t, i) { drawTextC(ctx, '<  ' + t + '  >', 130 + i * 16, 8, i === menuRow ? PAL[10] : PAL[13], null); });
+      if (blinkOn) drawTextC(ctx, lastInput === 'pad' ? 'APERTE START PARA INICIAR' : lastInput === 'touch' ? 'TOQUE PARA INICIAR' : 'APERTE ENTER PARA INICIAR', 186, 8, PAL[7], null);
+      if (lastInput !== 'touch') drawTextC(ctx, lastInput === 'pad' ? 'SELECT ENTRA OU SAI' : 'BACKSPACE ENTRA OU SAI', 204, 8, PAL[13], null);
+    } else if (phase === 'paused') {
+      drawTextC(ctx, 'PAUSADO', 84, 16, PAL[10], null);
+      drawTextC(ctx, lastInput === 'pad' ? 'START CONTINUA' : lastInput === 'touch' ? 'TOQUE CONTINUA' : 'ENTER CONTINUA', 116, 8, PAL[7], null);
+      if (lastInput !== 'touch') drawTextC(ctx, lastInput === 'pad' ? 'SELECT VOLTA AO MENU' : 'ESC VOLTA AO MENU', 132, 8, PAL[13], null);
+    } else {
+      drawTextC(ctx, overTitle, 34, 8, PAL[7], null);
+      drawTextC(ctx, overMsg, 52, 16, /VENCEU/.test(overMsg) ? PAL[11] : (/PERDEU|BOTS/.test(overMsg) ? PAL[8] : PAL[10]), null);
+      results.forEach(function (r, i) {
+        const y = 94 + i * 16;
+        ctx.drawImage(getFrame(r.look, 'mid', 0, false, false, false), SPR_X + 2, SPR_Y + 1, 10, 6, 96, y + 1, 10, 6);
+        drawText(ctx, r.name, 114, y, 8, r.me ? PAL[10] : PAL[7]);
+        const sc = String(r.val); drawText(ctx, sc, 228 - textW(sc, 8), y, 8, r.me ? PAL[10] : PAL[7]);
+      });
+      if (overT > 0.6 && blinkOn) drawTextC(ctx, lastInput === 'pad' ? 'START REINICIA' : lastInput === 'touch' ? 'TOQUE REINICIA' : 'ENTER REINICIA', 176, 8, PAL[7], null);
+      if (lastInput !== 'touch') drawTextC(ctx, lastInput === 'pad' ? 'SELECT VOLTA AO MENU' : 'ESC VOLTA AO MENU', 192, 8, PAL[13], null);
+    }
+  }
+  /* sprites originais da arma (agulha) e da asa, recortados do próprio desenho do ratinho */
+  const debrisCache = {};
+  function debrisSprite(kind, look) {
+    const key = kind + look;
+    if (debrisCache[key]) return debrisCache[key];
+    const lk = LOOKS[look], col = { A: lk.body, B: lk.light, C: PAL[7], D: PAL[0] };
+    const cells = [];
+    if (kind === 'needle') { for (let y = 7; y <= 9; y++) for (let x = 11; x <= 15; x++) if (SPRITE[y][x] !== '.') cells.push([x - 11, y - 7, SPRITE[y][x]]); }
+    else WING_POSE.mid.forEach(function (c) { cells.push([c[0], c[1] - 6, 'C']); });
+    const cv = document.createElement('canvas'); cv.width = kind === 'needle' ? 5 : 3; cv.height = 3;
+    const g = cv.getContext('2d');
+    cells.forEach(function (c) { g.fillStyle = col[c[2]]; g.fillRect(c[0], c[1], 1, 1); });
+    return (debrisCache[key] = cv);
+  }
+  function drawDebris() {
+    debris.forEach(function (d) {
+      const lk = LOOKS[d.look];
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, d.life / 0.5);
+      ctx.translate(Math.round(d.x), Math.round(d.y)); ctx.rotate(d.rot); ctx.scale(d.f, 1);
+      const cv = debrisSprite(d.k, d.look);
+      ctx.drawImage(cv, -Math.floor(cv.width / 2), -Math.floor(cv.height / 2));
+      ctx.restore();
+    });
+  }
+
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PAL[0];
+    ctx.fillRect(0, 0, W, SCR_H);
+    ctx.translate(0, OY);                               /* o campo (320x224) fica centrado no quadro 4:3 */
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 3), Math.round((Math.random() - 0.5) * 3));
+    ctx.drawImage(bg, 0, 0);
+    if (phase !== 'title') mice.filter(function (m) { return m.state === 'plunge'; }).forEach(drawMouse);   /* quem cai na lava fica atrás dela */
+    drawLava(ctx, clock);
+    for (let i = 0; i < chains.length; i++) drawChain(ctx, chains[i]);
+    for (let i = 0; i < rubbers.length; i++) drawSlime(ctx, rubbers[i], clock);
+    if (phase !== 'title') {
+      active().filter(function (m) { return !m.ctl && m.state !== 'plunge'; }).forEach(drawMouse);
+      humans().filter(function (m) { return m.state !== 'plunge'; }).forEach(drawMouse);
+    }
+    drawDebris();
+    drawRings();
+    popups.forEach(function (q) {                          /* sobe e some: pontuação atual (amarelo, ^) ou vidas restantes (branco, v) */
+      const str = String(Math.min(q.val, 99)), w = textW(str, 8) + 6, col = q.white ? PAL[7] : PAL[10];
+      const bx = (q.fixed ? q.x : q.m.x) + 4, by = q.fixed ? q.y : q.m.y;
+      const px = Math.round(clamp(bx - w / 2, 0, W - w)), py = Math.round(by - 20 - q.t * 10);
+      ctx.globalAlpha = Math.min(1, 2 * (1 - q.t));
+      drawChevron(px, py + 3, !q.white, col);
+      drawText(ctx, str, px + 6, py, 8, col);
+      ctx.globalAlpha = 1;
+    });
+    if (opts.hitbox) {
+      ctx.strokeStyle = PAL[8];
+      pits.forEach(function (q) { ctx.strokeRect(q.x + 0.5, q.y + 0.5, q.w - 1, Math.min(q.h, H - q.y) - 1); });
+    }
+    for (let i = 0; i < fx.length; i++) {
+      const q = fx[i];
+      ctx.globalAlpha = Math.min(1, q.life / q.max * 1.5);
+      ctx.fillStyle = PAL[q.c];
+      ctx.fillRect(Math.round(q.x), Math.round(q.y), q.sz, q.sz);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    if (phase !== 'play') drawOverlay();
+    if (phase === 'play' && opts.mode === 'time' && matchT > 0 && matchT <= 10) {     /* contagem final tremulante: 10 cinza -> 0 vermelho */
+      const n = String(Math.ceil(matchT)), fr = 1 - (matchT - Math.floor(matchT)), amp = 0.5 + (1 - matchT / 10) * 2;
+      const ox = Math.round((Math.random() - 0.5) * 2 * amp), oy = Math.round((Math.random() - 0.5) * 2 * amp);
+      const px = 16 + Math.round(fr * 4), x = Math.round((W - textW(n, px)) / 2) + ox, y = Math.round(H / 2 - px / 2) + oy;
+      const k = 0, a = [0xFF, 0xFF, 0xFF], b = [0xFF, 0x00, 0x4D];
+      const col = '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * k).toString(16)).slice(-2); }).join('');
+      ctx.globalAlpha = 0.75; drawText(ctx, n, x, y, px, col); ctx.globalAlpha = 1;
+    }
+    drawHud();
+  }
+
+  /* ---------- Painel de ajustes ---------- */
+  const TUNE = [
+    { key: 'balloon',     label: 'Tamanho dos balões', min: 1,  max: 3,   step: 0.5, unit: 'x', respawn: true },
+    { key: 'rope',        label: 'Tamanho da corda',   min: 0,  max: 12,  step: 1, unit: 'px', respawn: true },
+    { key: 'gravity',     label: 'Gravidade',          min: 80, max: 600, step: 5, unit: 'px/s²' },
+    { key: 'flap',        label: 'Força da batida',    min: 40, max: 200, step: 2, unit: 'px/s' },
+    { key: 'airAccel',    label: 'Aceleração no ar',   min: 40, max: 450, step: 5, unit: 'px/s²' },
+    { key: 'maxAirSpeed', label: 'Velocidade máxima',  min: 30, max: 150, step: 5, unit: 'px/s' },
+    { key: 'airDrag',     label: 'Resistência do ar',  min: 0,  max: 180, step: 2, unit: 'px/s²' },
+    { key: 'chainSlap',   label: 'Chain slap',         min: 0.5, max: 3, step: 0.1, unit: 'x' },
+    { key: 'chainCool',   label: 'Chain cooling',      min: 0.5, max: 12, step: 0.5, unit: '/s' }
+  ];
+  const tuneEl = document.getElementById('tune');
+  const sliders = {};
+  TUNE.forEach(function (t) {
+    const id = 't-' + t.key;
+    const row = document.createElement('div');
+    row.className = 'tune-row';
+    row.innerHTML = '<label for="' + id + '">' + t.label + '</label><output id="o-' + id + '" for="' + id + '"></output>' +
+      '<input type="range" id="' + id + '" min="' + t.min + '" max="' + t.max + '" step="' + t.step + '" value="' + P[t.key] + '">';
+    tuneEl.appendChild(row);
+    if (t.key === 'rope') { const hr = document.createElement('hr'); hr.className = 'tune-sep'; tuneEl.appendChild(hr); }
+    const input = row.querySelector('input'), out = row.querySelector('output');
+    const show = function () { out.textContent = P[t.key] + (t.unit === 'x' ? 'x' : ' ' + t.unit); };
+    input.addEventListener('input', function () { P[t.key] = +input.value; show(); if (t.respawn) resetAll(); });
+    sliders[t.key] = { input: input, show: show };
+    show();
+  });
+  document.getElementById('btn-defaults').addEventListener('click', function () {
+    Object.keys(DEFAULTS).forEach(function (k) { P[k] = DEFAULTS[k]; sliders[k].input.value = DEFAULTS[k]; sliders[k].show(); });
+    resetAll();
+  });
+  document.getElementById('btn-respawn').addEventListener('click', resetAll);
+  document.getElementById('btn-pop').addEventListener('click', function () { popOne(player); });
+  document.getElementById('opt-hitbox').addEventListener('change', function (e) { opts.hitbox = e.target.checked; });
+  document.getElementById('opt-sound').addEventListener('change', function (e) { opts.sound = e.target.checked; });
+  const subEl = document.getElementById('sub');
+  function updateSub() {
+    const n = opts.bots;
+    const modo = opts.mode === 'time' ? 'Modo tempo · ' + opts.minutes + (opts.minutes === 1 ? ' minuto' : ' minutos') : 'Modo vidas · ' + opts.lives + ' vidas';
+    subEl.textContent = modo + ' · ' + (n + 1) + (n ? ' ratinhos (humanos entram com Select / Backspace)' : ' ratinho');
+  }
+  function setMode(m) {
+    opts.mode = m;
+    document.querySelectorAll('#seg-mode button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
+    document.getElementById('seg-time').hidden = m !== 'time';
+    document.getElementById('seg-lives').hidden = m !== 'lives';
+    updateSub();
+    resetAll();
+  }
+  document.querySelectorAll('#seg-mode button').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
+  function setLives(n) {
+    opts.lives = n;
+    document.querySelectorAll('#seg-lives button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.lives === n)); });
+    updateSub();
+    resetAll();
+  }
+  document.querySelectorAll('#seg-lives button').forEach(function (b) { b.addEventListener('click', function () { setLives(+b.dataset.lives); }); });
+  function setBots(n) {
+    n = Math.max(n, mice.reduce(function (a, m, i) { return m.ctl ? i : a; }, 0));
+    opts.bots = n;
+    document.querySelectorAll('#seg-bots button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.bots === n)); });
+    updateSub();
+    resetAll();
+  }
+  document.querySelectorAll('#seg-bots button').forEach(function (b) { b.addEventListener('click', function () { setBots(+b.dataset.bots); }); });
+  function setMinutes(n) {
+    opts.minutes = n;
+    document.querySelectorAll('#seg-time button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.min === n)); });
+    updateSub();
+    resetAll();
+  }
+  document.querySelectorAll('#seg-time button').forEach(function (b) { b.addEventListener('click', function () { setMinutes(+b.dataset.min); }); });
+
+  /* ---------- Laço principal ---------- */
+  const elState = document.getElementById('v-state'), elVx = document.getElementById('v-vx'), elVy = document.getElementById('v-vy'), elBal = document.getElementById('v-bal');
+  const sgn = function (v) { const r = Math.round(v); return (r < 0 ? '−' : '+') + Math.abs(r); };
+  let last = performance.now(), acc = 0, tick = 0;
+  function frame(t) {
+    let dt = (t - last) / 1000;
+    last = t;
+    clock = t / 1000;
+    if (dt > 0.1) dt = 0.1;
+    acc += dt;
+    if (padActive()) lastInput = 'pad';
+    const ps = padStartPressed(); if (ps >= 0) handleStart({ type: 'pad', idx: ps });
+    padSelectEdges().forEach(function (i) { if (phase === 'title') toggleJoin({ type: 'pad', idx: i }); else if (phase === 'paused' || phase === 'over') toTitle(); });
+    if (phase === 'play') { while (acc >= STEP) { step(STEP); acc -= STEP; } }
+    else {
+      acc = 0; if (phase === 'over') overT += dt;
+      if (phase === 'title') { const sd = padSelect(); if (sd.y) menuMove(sd.y); if (sd.x) menuChange(sd.x); }
+    }
+    draw();
+    if (++tick % 6 === 0) {
+      elState.textContent = player.state === 'falling' || player.state === 'plunge' ? 'Caindo' : player.state === 'out' ? 'Eliminado' : player.state === 'gone' ? 'Na lava' : player.state === 'down' ? 'Nocaute' : player.grounded ? 'No chão' : 'No ar';
+      elBal.textContent = (player.balloons[0] ? 1 : 0) + (player.balloons[1] ? 1 : 0);
+      elVx.textContent = sgn(player.vx);
+      elVy.textContent = sgn(player.vy);
+    }
+    requestAnimationFrame(frame);
+  }
+  (function () {                                       /* mostrar/esconder o painel de comandos (escondido por padrão) */
+    document.querySelectorAll('.tgl').forEach(function (btn) {
+      const card = document.getElementById(btn.dataset.target);
+      btn.addEventListener('click', function () {
+        const show = card.hidden;
+        card.hidden = !show; btn.setAttribute('aria-expanded', String(show));
+        btn.textContent = (show ? 'Esconder ' : 'Mostrar ') + btn.dataset.name;
+        btn.blur();
+      });
+    });
+  })();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

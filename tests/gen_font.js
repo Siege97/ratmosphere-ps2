@@ -1,6 +1,6 @@
 // Gera src/font.c a partir dos glifos 8x8 (GLYPHS) do jogo web. Uso: node tests/gen_font.js > src/font.c
 const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.133.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.134.html'), 'utf8');
 const G = JSON.parse(html.match(/const GLYPHS = (\{.*?\});/)[1]);
 let out = '/* GERADO por tests/gen_font.js a partir dos glifos do jogo web (Press Start 2P 8x8). Não edite à mão. */\n';
 out += '#include "font.h"\n\nconst unsigned char FONT8[96][8] = {\n';

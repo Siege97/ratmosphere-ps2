@@ -1,6 +1,6 @@
 // Gera src/audio_data.c com as 4 amostras do jogo web (5 bits, valores 0-31). Uso: node tests/gen_audio.js > src/audio_data.c
 const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.133.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.134.html'), 'utf8');
 const get = (n) => { const m = html.match(new RegExp('const ' + n + ' = "([A-Za-z0-9+/=]+)"')); if (!m) throw new Error(n); return Buffer.from(m[1], 'base64'); };
 const S = [['POP', 'POP_B64', 11025], ['CHAIN', 'CH_B64', 22050], ['SLAP', 'SLAP_B64', 22050], ['ALARM', 'ALARM_B64', 22050]];
 let out = '/* GERADO por tests/gen_audio.js a partir das amostras do jogo web (5 bits, valores 0-31). Não edite à mão. */\n#include "audio_data.h"\n\n';

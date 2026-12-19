@@ -65,6 +65,11 @@ if command -v node >/dev/null 2>&1; then
   fi
 fi
 
+# dígitos Micro 5 do HUD: iguais no jogo web e no C
+if command -v node >/dev/null 2>&1; then
+  node tests/check_hudfont.js || exit 1
+fi
+
 # main.c de verdade (renomeado para game_main) sobre um GS por software: compila o desenho/controle e salva capturas de tela
 SHOTS="${SHOTS_DIR:-/tmp/ratmo_shots}"
 mkdir -p "$SHOTS"

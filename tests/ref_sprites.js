@@ -2,7 +2,7 @@
 // no mesmo formato de tests/dump_sprites.c, para comparação byte a byte.
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.133.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.134.html'), 'utf8');
 
 const pure = html.slice(html.indexOf('/* <PURE>'), html.indexOf('/* </PURE>'));
 const palSrc = html.match(/const PAL = \[[^\]]*\];/)[0];

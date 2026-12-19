@@ -1,6 +1,6 @@
 // Referência: glifos e larguras do jogo web (GLYPHS, textW).
 const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.133.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'ratmosphere-alpha-0.134.html'), 'utf8');
 const G = JSON.parse(html.match(/const GLYPHS = (\{.*?\});/)[1]);
 const textW = (s, px) => s.length * (px + 1) - 1;
 let out = '';

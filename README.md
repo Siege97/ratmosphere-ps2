@@ -1,6 +1,6 @@
 # Ratmosphere PS2
 
-Port homebrew do jogo Ratmosphere (alpha 0.133) para PlayStation 2, em C com PS2SDK + gsKit.
+Port homebrew do jogo Ratmosphere (alpha 0.134) para PlayStation 2, em C com PS2SDK + gsKit.
 
 - `web/` — versão original em HTML/JS (referência da lógica, física e arte)
 - `src/game.c` — lógica do jogo (física, colisões, balões, dash), sem dependências de PS2
@@ -30,6 +30,14 @@ Abra o `.elf` no PCSX2, ou no console real via OPL / ULaunchELF (pendrive / Free
 Arquivos gerados pelo CI: `ratmosphere.elf` (padrão, 240p), `ratmosphere-480i.elf` (640x448 entrelaçado, na mesma posição),
 `ratmosphere-sem-multitap.elf` (fallback se o multitap atrapalhar as portas 1 e 2) e três ELFs de diagnóstico de vídeo
 (`ratmosphere-teste-video.elf`, `-teste-cores.elf`, `-teste-uv.elf`; sem som nem multitap).
+
+## Jogo web (alpha 0.134)
+
+`web/ratmosphere-alpha-0.134.html` recebeu os ajustes feitos no PS2, para as duas versões ficarem equivalentes:
+campo de 320 px num quadro 4:3 (320x240, faixas pretas de 8 px), a mesma fase (com as duas plataformas novas e os buracos em x = 80 e 216),
+HUD sem tarja (relógio como sempre, pontuações em Micro 5 embaixo, corações no modo vidas), popups com seta (`^` pontos em amarelo, `v` vidas
+restantes em branco), "vida zero" no modo vidas (contador em 0 ainda joga e pisca em vermelho; morrer elimina) e volume geral +50%.
+A 0.133 fica como referência histórica. Os testes de sprites, cenário, efeitos, fonte e áudio comparam o C com o código original da 0.134.
 
 ## Ajustes aplicados para o hardware real (leia se algo aparecer deslocado)
 
