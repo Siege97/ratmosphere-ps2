@@ -136,7 +136,13 @@ static void test_lives_mode(void)
     CHECK(g_mice[0].state == S_ALIVE && g_phase == PH_PLAY, "renasce enquanto tem vida");
     place(0, 52, 205);
     for (int f = 0; f < 60 && g_mice[0].state != S_PLUNGE; f++) steps(1);
-    CHECK(g_mice[0].lives == 0 && g_mice[0].out, "sem vidas: eliminado");
+    CHECK(g_mice[0].lives == 0 && !g_mice[0].out, "contador em zero: ainda no jogo (vidas=%d, out=%d)", g_mice[0].lives, g_mice[0].out);
+    CHECK(g_popups[g_npopups - 1].val == 0 && g_popups[g_npopups - 1].white, "popup mostra 0 vidas restantes");
+    for (int f = 0; f < 60 * 4 && g_mice[0].state != S_ALIVE; f++) steps(1);
+    CHECK(g_mice[0].state == S_ALIVE && g_phase == PH_PLAY, "com vida zero ainda renasce e joga");
+    place(0, 52, 205);
+    for (int f = 0; f < 60 && g_mice[0].state != S_PLUNGE; f++) steps(1);
+    CHECK(g_mice[0].lives == 0 && g_mice[0].out, "morrer com vida zero: eliminado");
     for (int f = 0; f < 60 * 5 && g_phase == PH_PLAY; f++) steps(1);
     CHECK(g_mice[0].state == S_OUT, "eliminado fica fora (estado %d)", g_mice[0].state);
     CHECK(g_phase == PH_OVER, "fim de partida (fase %d)", g_phase);
@@ -144,7 +150,7 @@ static void test_lives_mode(void)
     CHECK(strcmp(g_over_msg, "ROSA VENCEU!") == 0, "mensagem: %s", g_over_msg);
 
     game_init(30); g_opts.bots = 0;                      /* sozinho no modo vidas: acaba ao perder todas */
-    g_opts.mode = MODE_LIVES; g_mice[0].lives = 1;
+    g_opts.mode = MODE_LIVES; g_mice[0].lives = 0;
     place(0, 52, 205);
     for (int f = 0; f < 60 * 6 && g_phase == PH_PLAY; f++) steps(1);
     CHECK(g_phase == PH_OVER && strcmp(g_over_msg, "EMPATE!") == 0, "sozinho: %s", g_over_msg);
@@ -248,7 +254,7 @@ static void test_sfx_match_flow(void)
     CHECK(alarm == 1, "alarme ao fim do tempo (%d)", alarm);
 
     game_init(48); g_opts.bots = 1;                      /* modo vidas: vitória do humano soa WIN; derrota LOSE */
-    g_opts.mode = MODE_LIVES; g_mice[1].lives = 1;
+    g_opts.mode = MODE_LIVES; g_mice[1].lives = 0;
     g_nsfx = 0;
     g_mice[1].ctl = 1;                                    /* pad parado na lava: o bot voaria para fora */
     place(1, 52, 205);
@@ -257,7 +263,7 @@ static void test_sfx_match_flow(void)
     CHECK(g_phase == PH_OVER && win == 1 && lose == 0, "humano vence: fanfarra (%d/%d, fase %d)", win, lose, g_phase);
 
     game_init(49); g_opts.bots = 1;
-    g_opts.mode = MODE_LIVES; g_mice[0].lives = 1;
+    g_opts.mode = MODE_LIVES; g_mice[0].lives = 0;
     place(0, 52, 205);
     win = lose = 0;
     for (int f = 0; f < 60 * 6 && g_phase == PH_PLAY; f++) { steps(1); win += sfx_count(SFX_WIN); lose += sfx_count(SFX_LOSE); g_nsfx = 0; }

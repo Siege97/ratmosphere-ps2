@@ -113,7 +113,11 @@ static void on_frame(int f)
         if (f == 60) { CHECK(g_opts.mode == MODE_LIVES && g_opts.lives == 5, "menu: modo vidas com 5 vidas (%d,%d)", g_opts.mode, g_opts.lives); }
         if (f == 200) { g_mice[0].lives = 2; g_mice[1].lives = 4; }
         if (f == 210) shot("lives_play");
-        if (f == 220) { g_mice[1].lives = 0; g_mice[1].out = 1; g_mice[1].state = S_OUT; }
+        if (f == 212) g_mice[0].lives = 0;                              /* vida zero: pisca em vermelho, 0,6 s ligado e 0,6 s desligado */
+        if (f == 214) shot("zero_a");
+        if (f == 232) shot("zero_b");
+        if (f == 250) shot("zero_c");
+        if (f == 270) { g_mice[1].lives = 0; g_mice[1].out = 1; g_mice[1].state = S_OUT; }
         if (f == 300) { shot("lives_over"); CHECK(g_phase == PH_OVER, "modo vidas deveria terminar (fase %d)", g_phase); exit(0); }
     }
 }

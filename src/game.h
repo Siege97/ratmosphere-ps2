@@ -68,7 +68,7 @@ typedef struct { int kind, i; float ox, oy, w, h; } Rect;
 typedef enum { PH_TITLE, PH_PLAY, PH_PAUSED, PH_OVER } Phase;
 enum { MODE_TIME = 0, MODE_LIVES = 1 };
 typedef struct { int bots, mode, minutes, lives; } Opts;
-typedef struct { int look; int val; int me; } Result;
+typedef struct { int look; int val; int me; int alive; } Result;
 typedef struct { int mouse; float t; int val, white, fixed; float x, y; } Popup;   /* número que sobe e some: pontuação atual (amarelo, segue quem pontuou) ou vidas restantes (branco, parado onde caiu) */
 
 extern Solid g_solids[MAX_SOLIDS];

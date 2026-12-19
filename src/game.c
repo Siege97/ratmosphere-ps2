@@ -283,7 +283,8 @@ static int humans_count(void)
 static void on_death(Mouse *m)
 {
     if (g_opts.mode == MODE_LIVES) {
-        if (--m->lives <= 0) { m->lives = 0; m->out = 1; }
+        if (m->lives <= 0) m->out = 1;                      /* "vida zero": com o contador em 0 o ratinho ainda joga; morrer agora elimina */
+        else m->lives--;
         if (g_npopups < 8) { Popup *p = &g_popups[g_npopups++]; p->mouse = (int)(m - g_mice); p->t = 0; p->val = m->lives; p->white = 1; p->fixed = 1; p->x = m->x; p->y = m->y; }
         m->lastAtk = -1;
         return;
@@ -305,11 +306,12 @@ static void make_results(int lives)
         g_results[i].look = g_mice[i].look;
         g_results[i].val = lives ? g_mice[i].lives : g_mice[i].score;
         g_results[i].me = g_mice[i].ctl >= 0;
+        g_results[i].alive = !g_mice[i].out;
     }
     for (int i = 1; i < n; i++) {                       /* ordena por valor (decrescente), estável */
         const Result r = g_results[i];
         int j = i - 1;
-        while (j >= 0 && g_results[j].val < r.val) { g_results[j + 1] = g_results[j]; j--; }
+        while (j >= 0 && g_results[j].val * 2 + g_results[j].alive < r.val * 2 + r.alive) { g_results[j + 1] = g_results[j]; j--; }
         g_results[j + 1] = r;
     }
 }
