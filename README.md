@@ -87,3 +87,7 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 5. [x] Áudio: sintetizador em C (blips, ruído e as 4 amostras do jogo web) + audsrv; efeitos nos mesmos pontos do jogo web
 6. [x] Multitap (até 4 jogadores: portas 1 e 2 e os slots do multitap; `ratmosphere-sem-multitap.elf` é o fallback) (implementado; ainda não confirmado pelo autor com 3 e 4 controles)
 7. [x] 240p (320x240 progressivo, escala 1x): campo de 224 linhas centrado na janela visivel (~224 linhas em NTSC), HUD sobre o teto. Variantes: `ratmosphere-480i.elf` (código para 640x240 progressivo: `make VIDEO=VIDEO_640X240`). Ajuste de TV: ver acima.
+
+## Pacote para publicar o jogo web
+
+`python3 tools/make_web_package.py` gera `dist/Ratmosphere-web.zip` (index.html na raiz, só a janela do jogo em 4:3, sem fontes externas, controles de toque só em telas de toque), pronto para Newgrounds e itch.io.
