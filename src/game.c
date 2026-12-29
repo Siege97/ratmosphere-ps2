@@ -114,7 +114,7 @@ static void build_level(void)
     add(212, 128, 8, 8, T_RUBBER);
     add(220, 128, 8, 8, T_RUBBER);
     add(96, 20, 8, 8, T_SPIKE);
-    add(220, 20, 8, 8, T_SPIKE);
+    add(216, 20, 8, 8, T_SPIKE);
     for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
 
     memset(g_pits, 0, sizeof g_pits);

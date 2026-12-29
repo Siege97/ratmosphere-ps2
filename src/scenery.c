@@ -81,7 +81,7 @@ static const int BRICKS[NBRICKS][4] = {
 };
 
 /* posições dos espinhos (mesmas de game.c; tabela própria para o fundo não depender da ordem de inicialização) */
-static const int SPIKES[2][2] = { { 96, 20 }, { 220, 20 } };
+static const int SPIKES[2][2] = { { 96, 20 }, { 216, 20 } };
 
 void scenery_paint_background(FillFn fn, void *ctx)
 {
