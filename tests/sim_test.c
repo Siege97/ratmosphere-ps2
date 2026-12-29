@@ -45,6 +45,31 @@ static void test_flap_rises_and_chain_pushes_down(void)
     CHECK(chain_hit, "deveria ter batido na corrente");
 }
 
+static void test_side_hit_on_hanging_chain(void)
+{
+    game_init(3);
+    game_set_level(1);                       /* fase 2: coluna de corrente em x = 40, de y = 8 a 88 */
+    Input idle = none();
+    run(&idle, 2);
+    g_mouse.x = 18; g_mouse.y = 40; g_mouse.vx = 80; g_mouse.vy = 0; g_mouse.grounded = 0;
+    float maxx = 0, minvx = 0, maxheat = 0;
+    int hit = 0, dirr = 0, dashbefore = g_mouse.dashUsed;
+    for (int f = 0; f < 45; f++) {
+        step1(&idle, DT);
+        if (g_mouse.x > maxx) maxx = g_mouse.x;
+        if (g_mouse.vx < minvx) minvx = g_mouse.vx;
+        if (g_mouse.chainHeat > maxheat) maxheat = g_mouse.chainHeat;
+        for (int i = 0; i < g_nsolids; i++)
+            if (g_solids[i].t == T_CHAIN && g_solids[i].y > 0 && g_solids[i].x == 40 && g_solids[i].hit_on) { hit = 1; dirr = g_solids[i].hit_dir; }
+    }
+    CHECK(maxx < 40, "o ratinho não pode atravessar a corrente pendurada (x máx = %.1f)", maxx);
+    CHECK(minvx < -40, "bater de lado na corrente devolve o ratinho para trás (vx mín = %.1f)", minvx);
+    CHECK(hit, "bater de lado deve balançar a corrente");
+    CHECK(dirr == 1, "a corrente balança para longe do ratinho (dir %d)", dirr);
+    CHECK(maxheat > 0.5f, "a batida lateral conta no contador da corrente (%.2f)", maxheat);
+    CHECK(g_mouse.dashUsed == dashbefore, "corrente não recarrega o dash");
+}
+
 static void test_walk_into_pit_plunges_and_respawns(void)
 {
     game_init(3);
@@ -193,6 +218,7 @@ int main(void)
 {
     test_gravity_and_landing();
     test_flap_rises_and_chain_pushes_down();
+    test_side_hit_on_hanging_chain();
     test_walk_into_pit_plunges_and_respawns();
     test_pop_both_falls_crashes_respawns();
     test_dash_uses_and_recharges();

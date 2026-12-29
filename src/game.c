@@ -2,6 +2,7 @@
 #include "game.h"
 #include "effects.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -458,7 +459,7 @@ int game_chain_dx(const Solid *c)
 
 /* Onda de uma batida na corrente: x0 = centro da fonte, mx = centro do ratinho (o balanço vai para o lado oposto). Elos do teto a menos
    de 48 px sobem e descem com atraso crescente; as correntes penduradas ligadas a eles balançam (a onda desce pela coluna) e, se a
-   batida foi numa pendurada, a onda sobe por ela. Igual a chainWave do jogo web. */
+   batida foi numa pendurada, a onda sai do elo batido. Igual a chainWave do jogo web. */
 void game_chain_wave(const Solid *src, float x0, float mx)
 {
     for (int s = 0; s < g_nsolids; s++) {
@@ -475,7 +476,12 @@ void game_chain_wave(const Solid *src, float x0, float mx)
             n++;
             if (o->y < c->y) i++;
         }
-        const int steps = (src->y > 0 && src->x == c->x) ? n - 1 - i : i;     /* a onda sai do ponto batido */
+        int si = 0;                                           /* posição do elo batido na coluna */
+        if (src->y > 0) for (int q = 0; q < g_nsolids; q++) {
+            const Solid *o = &g_solids[q];
+            if (o->t == T_CHAIN && o->y > 0 && o->x == src->x && o->y < src->y) si++;
+        }
+        const int steps = (src->y > 0 && src->x == c->x) ? abs(i - si) : i;    /* a onda sai do elo batido (nos dois sentidos) */
         c->hit_on = 1;
         c->hit_t0 = g_clock + dist * 0.003f + steps * 0.02f;
         c->hit_amp = base * 1.5f * (0.4f + 0.6f * (float)(i + 1) / (float)n);
@@ -606,7 +612,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
                     continue;
                 }
                 m->x = dirX > 0 ? sd->x - (r->ox + r->w) : sd->x + sd->w - r->ox;
-                if (r->kind == R_BODY) bodyWall = 1;
+                if (r->kind == R_BODY && !(sd->t == T_CHAIN && sd->y > 0)) bodyWall = 1;   /* corrente (como a do teto) não recarrega o dash */
                 if (!hitX || sd->t == T_RUBBER) hitX = sd;
             }
         }
@@ -614,6 +620,14 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (hitX) {
         if (hitX->t == T_RUBBER) {
             m->vx = -dirX * fmaxf(fabsf(m->vx), 52); hitX->flash = 0.12f; sfx(SFX_BOING, 0); end_dash(m); recharge_dash(m);
+        } else if (hitX->t == T_CHAIN && hitX->y > 0) {   /* corrente pendurada: a mesma batida da do teto, girada 90° */
+            m->chainHeat = fminf(25, m->chainHeat + 1);
+            const float heatMul = powf(2.0f, (m->chainHeat - 1) / 10.0f);
+            m->vx = -dirX * fminf(420, fmaxf(fabsf(m->vx) * 0.8f, 45) * P_CHAIN_SLAP * heatMul);
+            end_dash(m);
+            m->vy += (rndf() < 0.5f ? -14.0f : 14.0f);
+            game_chain_wave(hitX, hitX->x + 4, m->x + 4);
+            if (m->ctl >= 0) sfx(SFX_CHAIN, 0);
         } else m->vx = m->grounded ? 0 : -m->vx * 0.35f;
     }
 

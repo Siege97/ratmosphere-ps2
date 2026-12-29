@@ -490,7 +490,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   const CHAIN = ['................', '................', '7777766666......', '55......55......', '66......66777777', '55......55555555', '................', '5555555555......'];   /* sprite do usuário: 2 tiles de 8x8 (esq. e dir.) alternados */
   /* Onda de uma batida na corrente: x0 = centro da fonte (o ratinho, se bateu no teto; a coluna, se bateu numa corrente pendurada),
      mx = centro do ratinho (o balanço vai para o lado oposto). Elos do teto a menos de 48 px sobem e descem com atraso crescente;
-     as correntes penduradas ligadas a eles balançam (a onda desce pela coluna) e, se a batida foi numa pendurada, a onda sobe por ela. */
+     as correntes penduradas ligadas a eles balançam (a onda desce pela coluna) e, se a batida foi numa pendurada, a onda sai do elo batido. */
   function chainWave(x0, mx, src) {
     const cols = {};
     chains.forEach(function (c) { if (c.y > 0) (cols[c.x] = cols[c.x] || []).push(c); });
@@ -501,7 +501,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
       const base = dist < 12 ? 2 : dist < 28 ? 1.6 : 1;
       if (c.y === 0) { c.hit = { t0: clock + dist * 0.003, amp: base }; return; }
       const col = cols[c.x], i = col.indexOf(c), n = col.length;
-      const steps = src.y > 0 && src.x === c.x ? n - 1 - i : i;                      /* a onda sai do ponto batido */
+      const steps = src.y > 0 && src.x === c.x ? Math.abs(i - col.indexOf(src)) : i;   /* a onda sai do elo batido (nos dois sentidos) */
       c.hit = { t0: clock + dist * 0.003 + steps * 0.02, amp: base * 1.5 * (0.4 + 0.6 * (i + 1) / n), dir: mx < c.x + 4 ? 1 : -1 };
     });
   }
@@ -1263,13 +1263,21 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
           const pl = px0 + r.ox;                          /* só resolve de lado se ele estava fora da plataforma antes de andar */
           if (dirX > 0 ? pl + r.w > sd.x + 0.01 : pl < sd.x + sd.w - 0.01) { pend.push([sd, r]); continue; }
           m.x = dirX > 0 ? sd.x - (r.ox + r.w) : sd.x + sd.w - r.ox;
-          if (r.k === 'body') bodyWall = true;
+          if (r.k === 'body' && !(sd.t === 'chain' && sd.y > 0)) bodyWall = true;    /* corrente (como a do teto) não recarrega o dash */
           if (!hitX || sd.t === 'rubber') hitX = sd;
         }
       }
     }
     if (hitX) {
       if (hitX.t === 'rubber') { m.vx = -dirX * Math.max(Math.abs(m.vx), 52); hitX.flash = 0.12; SFX.boing(); endDash(m); rechargeDash(m); }
+      else if (hitX.t === 'chain' && hitX.y > 0) {           /* corrente pendurada: a mesma batida da do teto, girada 90° — empurra de volta para o lado de onde veio e balança */
+        m.chainHeat = Math.min(25, (m.chainHeat || 0) + 1);
+        const heatMul = Math.pow(2, (m.chainHeat - 1) / 10);
+        m.vx = -dirX * Math.min(420, Math.max(Math.abs(m.vx) * 0.8, 45) * P.chainSlap * heatMul); endDash(m);
+        m.vy += (Math.random() < 0.5 ? -1 : 1) * 14;          /* empurrão leve em direção vertical aleatória */
+        chainWave(hitX.x + 4, m.x + 4, hitX);
+        if (m.ctl) SFX.chainSample();
+      }
       else m.vx = m.grounded ? 0 : -m.vx * 0.35;
     }
 
