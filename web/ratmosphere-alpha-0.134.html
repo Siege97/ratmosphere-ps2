@@ -489,10 +489,11 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   }
   const CHAIN = ['................', '................', '7777766666......', '55......55......', '66......66777777', '55......55555555', '................', '5555555555......'];   /* sprite do usuário: 2 tiles de 8x8 (esq. e dir.) alternados */
   function drawChain(g, c) {
-    const off = (c.x / 8) % 2 ? 8 : 0, u = c.hit ? (clock - c.hit.t0) / 0.32 : -1;
+    /* corrente pendurada (abaixo do teto, y > 0): o mesmo desenho girado 90°, com os elos alternando ao longo de y */
+    const vert = c.y > 0, off = ((vert ? c.y : c.x) / 8) % 2 ? 8 : 0, u = c.hit ? (clock - c.hit.t0) / 0.32 : -1;
     const dy = u >= 0 && u < 1 ? Math.round(c.hit.amp * Math.sin(Math.PI * u)) : 0;
     for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
-      const v = CHAIN[r][off + k]; if (v === '.') continue;
+      const v = vert ? CHAIN[k][off + r] : CHAIN[r][off + k]; if (v === '.') continue;
       g.fillStyle = PAL[+v]; g.fillRect(c.x + k, c.y + r + dy, 1, 1);
     }
   }

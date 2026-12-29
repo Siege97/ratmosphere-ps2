@@ -1,7 +1,18 @@
 /* Imprime o fundo e todas as chamadas de desenho do cenário (comparado com tests/ref_scenery.js). */
 #include <stdio.h>
+#include <string.h>
 #include "../src/scenery.h"
 #include "../src/sprites.h"
+
+static int vgrid[8][8], vbase_y;
+static void vgrid_fill(void *ctx, int x, int y, int w, int h, int pal, double alpha)
+{
+    (void)ctx; (void)alpha;
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+        const int gx = x + i - 40, gy = y + j - vbase_y;
+        if (gx >= 0 && gx < 8 && gy >= 0 && gy < 8) vgrid[gy][gx] = pal + 1;
+    }
+}
 
 static void log_fill(void *ctx, int x, int y, int w, int h, int pal, double alpha)
 {
@@ -96,6 +107,19 @@ int main(void)
                 putchar(ch);
             }
             putchar('\n');
+        }
+        for (int tile = 0; tile < 2; tile++) {                  /* tile vertical do atlas == desenho da corrente pendurada (y = 8 -> tile 1, y = 16 -> tile 0) */
+            Solid vc = { 0 }; vc.t = T_CHAIN; vc.x = 40; vc.y = tile ? 8 : 16;
+            if (scenery_chain_cell_x(&vc) != CHAIN_VCELL_X + tile * 8) { fprintf(stderr, "tile vertical errado\n"); return 1; }
+            memset(vgrid, 0, sizeof vgrid);
+            vbase_y = (int)vc.y;
+            scenery_draw_chain_px(vgrid_fill, NULL, &vc);
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+                const uint32_t p = g_balloon_atlas[y * BAL_ATLAS_W + CHAIN_VCELL_X + tile * 8 + x];
+                const int want = vgrid[y][x];
+                const int have = p ? 1 : 0;
+                if ((want > 0) != have) { fprintf(stderr, "tile vertical %d diferente em (%d,%d)\n", tile, x, y); return 1; }
+            }
         }
         int k = 0;
         for (int i = 0; i < g_nsolids; i++) {

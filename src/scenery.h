@@ -28,7 +28,9 @@ void scenery_draw_slime(FillFn fn, void *ctx, const Solid *rubber, double t);
 void scenery_draw_chain_px(FillFn fn, void *ctx, const Solid *chain);   /* versão em pixels (usada nos testes) */
 
 /* tiles da corrente (8x8) dentro de g_balloon_atlas: tile 0 = colunas 0..7, tile 1 = colunas 8..15 */
-#define CHAIN_CELL_X 32
-int scenery_chain_tile(const Solid *chain);                   /* 0 ou 1 conforme a coluna do elo */
+#define CHAIN_CELL_X 32                                             /* corrente do teto (horizontal): 2 tiles de 8 px */
+#define CHAIN_VCELL_X 48                                            /* corrente pendurada (vertical, y > 0): 2 tiles de 8 px */
+int scenery_chain_tile(const Solid *chain);                   /* 0 ou 1 conforme a coluna (teto) ou a linha (pendurada) do elo */
+int scenery_chain_cell_x(const Solid *chain);                 /* x do tile da corrente no atlas pequeno */
 
 #endif

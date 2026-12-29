@@ -195,14 +195,17 @@ void scenery_draw_slime(FillFn fn, void *ctx, const Solid *r, double t)
 static const char *const CHAIN[8] = { "................", "................", "7777766666......", "55......55......",
                                       "66......66777777", "55......55555555", "................", "5555555555......" };
 
-int scenery_chain_tile(const Solid *c) { return ((int)c->x / 8) % 2; }
+/* a corrente pendurada (abaixo do teto) usa o mesmo desenho girado 90 graus, com os elos alternando ao longo de y */
+static int chain_vertical(const Solid *c) { return c->y > 0; }
+int scenery_chain_tile(const Solid *c) { return (chain_vertical(c) ? (int)c->y / 8 : (int)c->x / 8) % 2; }
+int scenery_chain_cell_x(const Solid *c) { return (chain_vertical(c) ? CHAIN_VCELL_X : CHAIN_CELL_X) + scenery_chain_tile(c) * 8; }
 
 void scenery_draw_chain_px(FillFn fn, void *ctx, const Solid *c)
 {
     Sink g = { fn, ctx, 1.0 };
     const int off = scenery_chain_tile(c) ? 8 : 0, dy = game_chain_dy(c);
     for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {
-        const char v = CHAIN[r][off + k];
+        const char v = chain_vertical(c) ? CHAIN[k][off + r] : CHAIN[r][off + k];
         if (v == '.') continue;
         fill(&g, (int)c->x + k, (int)c->y + r + dy, 1, 1, v - '0');
     }
@@ -241,5 +244,7 @@ void scenery_build(void)
         for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {
             const char v = CHAIN[r][tile * 8 + k];
             g_balloon_atlas[r * BAL_ATLAS_W + CHAIN_CELL_X + tile * 8 + k] = v == '.' ? 0 : pal_rgba(v - '0');
+            const char w = CHAIN[k][tile * 8 + r];                          /* versão girada, para as correntes penduradas */
+            g_balloon_atlas[r * BAL_ATLAS_W + CHAIN_VCELL_X + tile * 8 + k] = w == '.' ? 0 : pal_rgba(w - '0');
         }
 }
