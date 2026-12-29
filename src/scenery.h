@@ -21,6 +21,7 @@ extern uint32_t g_bg_tex[BG_TEX_W * BG_TEX_H];   /* fundo estático em RGBA do G
 /* pinta tijolos, grama e espinhos sobre preto em g_bg_tex; e os tiles da corrente no atlas pequeno */
 void scenery_build(void);
 
+void scenery_build_bg(void);                                  /* repinta só o fundo da fase atual (g_opts.level) em g_bg_tex */
 void scenery_paint_background(FillFn fn, void *ctx);          /* sem o preto de fundo */
 void scenery_draw_lava(FillFn fn, void *ctx, double t);
 void scenery_draw_slime(FillFn fn, void *ctx, const Solid *rubber, double t);

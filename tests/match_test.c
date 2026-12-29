@@ -315,8 +315,25 @@ static void test_menu(void)
     CHECK(g_opts.bots == 1, "agora dá para reduzir (bots=%d)", g_opts.bots);
     game_menu_change(+1); game_menu_change(+1); game_menu_change(+1);
     CHECK(g_opts.bots == 3, "máximo de 4 ratinhos (bots=%d)", g_opts.bots);
-    game_menu_move(+1); game_menu_move(+1); game_menu_move(+1);
-    CHECK(g_menu_row == 2, "linha limitada a 2 (%d)", g_menu_row);
+    game_menu_move(+1); game_menu_move(+1); game_menu_move(+1); game_menu_move(+1); game_menu_move(+1);
+    CHECK(g_menu_row == 3, "linha limitada a 3 (%d)", g_menu_row);
+    {   /* linha da fase: troca de fase refaz o cenário e fica entre 0 e 1 */
+        const int n0 = g_nsolids, np0 = g_npits, ns0 = game_spawn_count();
+        CHECK(g_opts.level == 0 && np0 == 2 && ns0 == 7, "fase 1: 2 buracos e 7 pontos de nascimento (%d, %d)", np0, ns0);
+        game_menu_change(+1);
+        CHECK(g_nsolids < MAX_SOLIDS, "fase 2 cabe na tabela de sólidos (%d de %d)", g_nsolids, MAX_SOLIDS);
+        CHECK(g_opts.level == 1 && g_npits == 0 && game_spawn_count() == 4 && g_nsolids != n0, "fase 2: sem lava, 4 pontos de nascimento (%d, %d)", g_npits, game_spawn_count());
+        for (int i = 0; i < game_spawn_count(); i++) {          /* cada ponto de nascimento fica sobre uma plataforma e dentro da tela */
+            float x, y; game_spawn_get(i, &x, &y);
+            CHECK(x >= 0 && x + 8 <= 320 && y > 0 && y < 200, "ponto de nascimento %d na tela (%.0f, %.0f)", i, x, y);
+        }
+        game_menu_change(+1);
+        CHECK(g_opts.level == 1, "fase limitada a 2 (%d)", g_opts.level);
+        game_menu_change(-1);
+        CHECK(g_opts.level == 0 && g_nsolids == n0 && g_npits == 2, "volta para a fase 1");
+    }
+    game_menu_move(-1);
+    CHECK(g_menu_row == 2, "de volta à linha do tempo (%d)", g_menu_row);
     game_menu_change(-1);
     CHECK(g_opts.minutes == 3, "tempo 5 -> 3 (%d)", g_opts.minutes);
     game_menu_change(+1); game_menu_change(+1);

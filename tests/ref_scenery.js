@@ -35,7 +35,9 @@ const mod = new Function('document', 'W', 'H', `
   ${palSrc}
   var clock = 0;
   ${region}
-  return { PAL, bg, drawLava, drawSlime, drawChain, rubbers, chains, pits,
+  return { PAL, bg, drawLava, drawSlime, drawChain, loadLevel,
+           get rubbers() { return rubbers; }, get chains() { return chains; }, get pits() { return pits; },
+           get solids() { return solids; }, get spawns() { return SPAWNS; },
            setClock(v) { clock = v; } };
 `)(mockDocument(), 320, 224);
 
@@ -85,5 +87,31 @@ mod.chains.forEach((c, n) => {
 const CH = html.match(/const CHAIN = \[([^\]]*)\];/)[1].split(',').map(s => s.trim().slice(1, -1));
 out += 'TILES\n';
 for (let tile = 0; tile < 2; tile++) for (let y = 0; y < 8; y++) out += CH[y].slice(tile * 8, tile * 8 + 8) + '\n';
+
+// ---- fase 2 (e a geometria das duas fases): sólidos na ordem de criação, buracos, pontos de nascimento, fundo, gosma e correntes ----
+for (const lv of [0, 1]) {
+  mod.loadLevel(lv);
+  out += `LEVEL ${lv}\n`;
+  mod.solids.forEach(s => { out += `SOLID ${s.t} ${s.x} ${s.y} ${s.w} ${s.h}\n`; });
+  mod.pits.forEach(q => { out += `PIT ${q.x} ${q.y} ${q.w} ${q.h}\n`; });
+  mod.spawns.forEach(q => { out += `SPAWN ${q.x} ${q.y}\n`; });
+  if (lv === 0) continue;                                  // o fundo e os desenhos da fase 1 já foram comparados acima
+  out += 'BG\n';
+  for (let y = 0; y < 224; y++) {
+    let line = '';
+    for (let x = 0; x < 320; x++) { const c = mod.bg.px[y][x]; line += c ? idxOf(c) : '?'; }
+    out += line + '\n';
+  }
+  mod.rubbers.forEach((r, n) => {
+    r.flash = n % 2 ? 0.12 : 0;
+    out += `SLIME2 n=${n}\n`;
+    mod.drawSlime(recorder(), r, 0.5);
+  });
+  mod.chains.forEach((c, n) => {
+    if (n % 4 === 0) c.hit = { t0: 3.0 - 0.01 * n, amp: 1.6 };
+    out += `CHAIN2 n=${n}\n`;
+    mod.drawChain(recorder(), c);
+  });
+}
 
 process.stdout.write(out);

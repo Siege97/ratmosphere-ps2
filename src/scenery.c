@@ -63,41 +63,58 @@ static void draw_grass(Sink *g, int x, int y, int w)
 
 /* espinhos de aço (sprite do usuário, 8x8) */
 static const char *const SPIKE[8] = { "77777777", "65666656", "55555555", "66755766", "66.55.66", "6......6", "7......7", "........" };
-static void draw_spike(Sink *g, int x, int y)
+static void draw_spike(Sink *g, int x, int y, int flip)
 {
     for (int r = 0; r < 8; r++) for (int c = 0; c < 8; c++) {
-        const char v = SPIKE[r][c];
+        const char v = SPIKE[flip ? 7 - r : r][c];
         if (v == '.') continue;
         fill(g, x + c, y + r, 1, 1, v - '0');
     }
 }
 
-/* tijolos do cenário: x, y, w, h (já com a "arte" do chão recortada nas bordas da tela) */
-#define NBRICKS 11
-static const int BRICKS[NBRICKS][4] = {
-    { 0, 208, 80, 16 }, { 104, 208, 40, 16 }, { 176, 208, 40, 16 }, { 240, 208, 80, 16 },
-    { 70, 160, 28, 8 }, { 222, 160, 28, 8 }, { 144, 112, 32, 8 }, { 58, 72, 20, 8 }, { 242, 72, 20, 8 },
-    { 10, 112, 26, 8 }, { 284, 112, 26, 8 }
+/* tijolos do cenário: x, y, w, h (já com a "arte" do chão recortada nas bordas da tela) e se têm grama em cima */
+typedef struct { int x, y, w, h, grass; } BrickArt;
+static const BrickArt BRICKS1[] = {
+    { 0, 208, 80, 16, 1 }, { 104, 208, 40, 16, 1 }, { 176, 208, 40, 16, 1 }, { 240, 208, 80, 16, 1 },
+    { 70, 160, 28, 8, 1 }, { 222, 160, 28, 8, 1 }, { 144, 112, 32, 8, 1 }, { 58, 72, 20, 8, 1 }, { 242, 72, 20, 8, 1 },
+    { 10, 112, 26, 8, 1 }, { 284, 112, 26, 8, 1 }
+};
+static const BrickArt BRICKS2[] = {
+    { 0, 216, 320, 8, 1 }, { 0, 128, 24, 8, 1 }, { 296, 128, 24, 8, 1 }, { 48, 168, 80, 8, 1 }, { 192, 168, 80, 8, 1 },
+    { 88, 176, 8, 16, 0 }, { 224, 176, 8, 16, 0 }                    /* pilares: sem grama */
 };
 
-/* posições dos espinhos (mesmas de game.c; tabela própria para o fundo não depender da ordem de inicialização) */
-static const int SPIKES[2][2] = { { 96, 20 }, { 216, 20 } };
+/* posições dos espinhos (mesmas de game.c; tabela própria para o fundo não depender da ordem de inicialização); flip = pontas para cima */
+typedef struct { int x, y, flip; } SpikeArt;
+static const SpikeArt SPIKES1[] = { { 96, 20, 0 }, { 216, 20, 0 } };
+static const SpikeArt SPIKES2[] = {
+    { 144, 8, 0 }, { 152, 8, 0 }, { 160, 8, 0 }, { 168, 8, 0 },
+    { 120, 208, 1 }, { 128, 208, 1 }, { 136, 208, 1 }, { 144, 208, 1 }, { 152, 208, 1 },
+    { 160, 208, 1 }, { 168, 208, 1 }, { 176, 208, 1 }, { 184, 208, 1 }, { 192, 208, 1 }
+};
 
+/* pinta o fundo da fase g_opts.level */
 void scenery_paint_background(FillFn fn, void *ctx)
 {
     Sink g = { fn, ctx, 1.0 };
-    for (int i = 0; i < NBRICKS; i++) {
-        draw_bricks(&g, BRICKS[i][0], BRICKS[i][1] + 4, BRICKS[i][2], BRICKS[i][3] - 4);
-        draw_grass(&g, BRICKS[i][0], BRICKS[i][1], BRICKS[i][2]);
+    const int l2 = g_opts.level == 1;
+    const BrickArt *bk = l2 ? BRICKS2 : BRICKS1;
+    const int nb = l2 ? (int)(sizeof BRICKS2 / sizeof BRICKS2[0]) : (int)(sizeof BRICKS1 / sizeof BRICKS1[0]);
+    const SpikeArt *sp = l2 ? SPIKES2 : SPIKES1;
+    const int ns = l2 ? (int)(sizeof SPIKES2 / sizeof SPIKES2[0]) : (int)(sizeof SPIKES1 / sizeof SPIKES1[0]);
+    for (int i = 0; i < nb; i++) {
+        if (!bk[i].grass) { draw_bricks(&g, bk[i].x, bk[i].y, bk[i].w, bk[i].h); continue; }
+        draw_bricks(&g, bk[i].x, bk[i].y + 4, bk[i].w, bk[i].h - 4);
+        draw_grass(&g, bk[i].x, bk[i].y, bk[i].w);
     }
-    for (int i = 0; i < 2; i++) draw_spike(&g, SPIKES[i][0], SPIKES[i][1]);
+    for (int i = 0; i < ns; i++) draw_spike(&g, sp[i].x, sp[i].y, sp[i].flip);
 }
 
 /* ---------- lava ---------- */
 void scenery_draw_lava(FillFn fn, void *ctx, double t)
 {
     Sink g = { fn, ctx, 1.0 };
-    for (int p = 0; p < 2; p++) {
+    for (int p = 0; p < g_npits; p++) {
         const int qx = (int)g_pits[p].x, w = (int)g_pits[p].w;
         const int x0 = qx, y0 = 216, h = SCR_H - 216;
         fill(&g, x0, y0 + 3, w, h - 3, 8);
@@ -209,11 +226,16 @@ static void bg_fill(void *ctx, int x, int y, int w, int h, int pal, double alpha
     }
 }
 
-void scenery_build(void)
+void scenery_build_bg(void)
 {
     const uint32_t black = pal_rgba(0);
     for (int i = 0; i < BG_TEX_W * BG_TEX_H; i++) g_bg_tex[i] = black;
     scenery_paint_background(bg_fill, NULL);
+}
+
+void scenery_build(void)
+{
+    scenery_build_bg();
 
     for (int tile = 0; tile < 2; tile++)                                    /* tiles da corrente no atlas pequeno */
         for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {

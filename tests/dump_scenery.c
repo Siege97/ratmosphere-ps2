@@ -73,5 +73,48 @@ int main(void)
             putchar('\n');
         }
     }
+        /* as duas fases: sólidos na ordem de criação, buracos, pontos de nascimento e (fase 2) fundo, gosma e correntes */
+    static const char *const NAMES[] = { "wall", "brick", "rubber", "spike", "chain" };
+    for (int lv = 0; lv < 2; lv++) {
+        game_set_level(lv);
+        printf("LEVEL %d\n", lv);
+        for (int i = 0; i < g_nsolids; i++)
+            printf("SOLID %s %d %d %d %d\n", NAMES[g_solids[i].t], (int)g_solids[i].x, (int)g_solids[i].y, (int)g_solids[i].w, (int)g_solids[i].h);
+        for (int i = 0; i < g_npits; i++) printf("PIT %d %d %d %d\n", (int)g_pits[i].x, (int)g_pits[i].y, (int)g_pits[i].w, (int)g_pits[i].h);
+        for (int i = 0; i < game_spawn_count(); i++) { float x, y; game_spawn_get(i, &x, &y); printf("SPAWN %d %d\n", (int)x, (int)y); }
+        if (lv == 0) continue;
+        scenery_build_bg();
+        printf("BG\n");
+        for (int y = 0; y < SCR_H; y++) {
+            for (int x = 0; x < SCR_W; x++) {
+                const uint32_t p = g_bg_tex[y * BG_TEX_W + x];
+                char ch = '?';
+                for (int i = 0; i < 16; i++) {
+                    const uint32_t rgb = sprites_pal_rgb(i);
+                    if (p == (((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16) | 0x80000000u)) { ch = "0123456789abcdef"[i]; break; }
+                }
+                putchar(ch);
+            }
+            putchar('\n');
+        }
+        int k = 0;
+        for (int i = 0; i < g_nsolids; i++) {
+            if (g_solids[i].t != T_RUBBER) continue;
+            g_solids[i].flash = k % 2 ? 0.12f : 0;
+            printf("SLIME2 n=%d\n", k);
+            scenery_draw_slime(log_fill, NULL, &g_solids[i], 0.5);
+            k++;
+        }
+        g_clock = 3.0f;
+        k = 0;
+        for (int i = 0; i < g_nsolids; i++) {
+            Solid *c = &g_solids[i];
+            if (c->t != T_CHAIN) continue;
+            if (k % 4 == 0) { c->hit_on = 1; c->hit_t0 = g_clock - 0.01f * k; c->hit_amp = 1.6f; }
+            printf("CHAIN2 n=%d\n", k);
+            scenery_draw_chain_px(log_fill, NULL, c);
+            k++;
+        }
+    }
     return 0;
 }

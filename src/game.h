@@ -8,7 +8,7 @@
 
 #define SCR_W 320            /* o jogo web tem 256: a fase original fica no centro (+32 px) e ganha 32 px de cada lado */
 #define SCR_H 224
-#define MAX_SOLIDS 96
+#define MAX_SOLIDS 160
 #define GAME_MAX_MICE 4              /* azul, rosa, laranja, verde */
 #define GAME_MAX_PADS 4
 #define GAME_GRAVITY 285.0f          /* px/s^2 (também usada pelos detritos) */
@@ -67,13 +67,18 @@ typedef struct { int kind, i; float ox, oy, w, h; } Rect;
 
 typedef enum { PH_TITLE, PH_PLAY, PH_PAUSED, PH_OVER } Phase;
 enum { MODE_TIME = 0, MODE_LIVES = 1 };
-typedef struct { int bots, mode, minutes, lives; } Opts;
+typedef struct { int bots, mode, minutes, lives, level; } Opts;   /* level: 0 = fase 1, 1 = fase 2 */
+#define GAME_NUM_LEVELS 2
 typedef struct { int look; int val; int me; int alive; } Result;
 typedef struct { int mouse; float t; int val, white, fixed; float x, y; } Popup;   /* número que sobe e some: pontuação atual (amarelo, segue quem pontuou) ou vidas restantes (branco, parado onde caiu) */
 
 extern Solid g_solids[MAX_SOLIDS];
 extern int g_nsolids;
 extern Solid g_pits[2];
+extern int g_npits;            /* buracos de lava da fase atual (a fase 2 não tem) */
+void game_set_level(int n);    /* troca de fase: refaz sólidos, buracos e pontos de nascimento e reinicia a partida */
+int game_spawn_count(void);
+void game_spawn_get(int i, float *x, float *y);
 extern Mouse g_mice[GAME_MAX_MICE];
 #define g_mouse (g_mice[0])          /* atalho: o ratinho do jogador 1 */
 extern float g_clock;

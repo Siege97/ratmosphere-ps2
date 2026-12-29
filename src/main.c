@@ -607,18 +607,19 @@ static void draw_overlay(const View *v)
             draw_text(v, ch, lx, ly + 2, 16, 8);
             draw_text(v, ch, lx, ly, 16, 10);
         }
-        char rows[3][40];
+        char rows[4][40];
         const int n = g_opts.bots + 1;
         snprintf(rows[0], sizeof rows[0], "%d %s", n, n == 1 ? "JOGADOR" : "JOGADORES");
         snprintf(rows[1], sizeof rows[1], "MODO %s", g_opts.mode == MODE_TIME ? "TEMPO" : "VIDAS");
         if (g_opts.mode == MODE_TIME) snprintf(rows[2], sizeof rows[2], "%d MIN", g_opts.minutes);
         else snprintf(rows[2], sizeof rows[2], "%d VIDAS", g_opts.lives);
-        for (int i = 0; i < 3; i++) {
+        snprintf(rows[3], sizeof rows[3], "FASE %d", g_opts.level + 1);
+        for (int i = 0; i < 4; i++) {
             snprintf(s, sizeof s, "<  %.30s  >", rows[i]);
             draw_text_c(v, s, (float)(130 + i * 16), 8, i == g_menu_row ? 10 : 13);
         }
-        if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 178, 8, 7);
-        draw_text_c(v, "SELECT ENTRA OU SAI", 192, 8, 13);
+        if (blink_on) draw_text_c(v, "APERTE START PARA INICIAR", 194, 8, 7);
+        draw_text_c(v, "SELECT ENTRA OU SAI", 208, 8, 13);
     } else if (g_phase == PH_PAUSED) {
         draw_text_c(v, "PAUSADO", 84, 16, 10);
         draw_text_c(v, "START CONTINUA", 116, 8, 7);
@@ -900,6 +901,7 @@ int main(void)
 
     u16 prev[NPADS] = { 0 };
     int show_hitbox = 0;
+    int bg_level = g_opts.level;                                           /* fase que está pintada em tex_bg */
 
     for (;;) {
         Input pads[GAME_MAX_PADS];
@@ -945,6 +947,12 @@ int main(void)
         continue;
 #endif
 
+        if (bg_level != g_opts.level) {                                    /* trocou de fase: repinta o fundo e reenvia a textura (o quadro anterior já terminou) */
+            bg_level = g_opts.level;
+            scenery_build_bg();
+            FlushCache(0);
+            gsKit_texture_upload(gs, &tex_bg);
+        }
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0x80, 0x00));
         View sv = v;                                                       /* a cena treme quando alguém bate no chão */
         if (g_shake > 0) {

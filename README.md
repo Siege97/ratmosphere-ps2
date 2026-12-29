@@ -91,3 +91,7 @@ Com Select, as hitboxes aparecem em contorno: verde = corpo/balões, vermelho = 
 ## Pacote para publicar o jogo web
 
 `python3 tools/make_web_package.py` gera `dist/Ratmosphere-web.zip` (index.html na raiz, só a janela do jogo em 4:3, sem fontes externas, controles de toque só em telas de toque), pronto para Newgrounds e itch.io.
+
+## Fases
+
+O menu inicial tem uma linha "FASE 1 / FASE 2". Os dados de cada fase existem em tres lugares que precisam ficar iguais: `levelData()` no jogo web, `build_level()` em `src/game.c` e as tabelas de `src/scenery.c` (fundo). `tests/ref_scenery.js` compara os tres (solidos, buracos, pontos de nascimento, fundo, gosma e correntes das duas fases). Na fase 2 os espinhos do chao sao desenhados com as pontas para cima; na logica continuam sendo blocos solidos que estouram baloes encostados neles.

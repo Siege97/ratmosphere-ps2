@@ -46,12 +46,13 @@ enum { WING_MID_ = 0, WING_UP_ = 1, WING_DOWN_ = 2 };   /* mesma ordem de sprite
 Solid g_solids[MAX_SOLIDS];
 int g_nsolids;
 Solid g_pits[2];
+int g_npits;
 Mouse g_mice[GAME_MAX_MICE];
 float g_clock;
 float g_shake;
 
 Phase g_phase = PH_PLAY;
-Opts g_opts = { 0, MODE_TIME, 5, 3 };
+Opts g_opts = { 0, MODE_TIME, 5, 3, 0 };
 float g_matchT, g_simT, g_overT;
 int g_menu_row;
 Result g_results[GAME_MAX_MICE];
@@ -82,6 +83,7 @@ static float jsround(float v) { return floorf(v + 0.5f); }
 /* ---------- fase ---------- */
 static void add(float x, float y, float w, float h, SolidType t)
 {
+    if (g_nsolids >= MAX_SOLIDS) return;                         /* nunca acontece: tests/match_test.c confere o limite */
     Solid *s = &g_solids[g_nsolids++];
     memset(s, 0, sizeof *s);
     s->x = x; s->y = y; s->w = w; s->h = h; s->t = t;
@@ -91,43 +93,70 @@ typedef struct { float x, y; } Spawn;
 static Spawn spawns[8];
 static int nspawns;
 
+/* tijolo; ax/aw = a "arte" (parte visível na tela). Plataformas flutuantes com pelo menos 16 px de arte viram pontos de nascimento. */
+static void brick(float x, float y, float w, float h, float ax, float aw)
+{
+    add(x, y, w, h, T_BRICK);
+    if (y < 200 && aw >= 16 && nspawns < 8) {
+        spawns[nspawns].x = ax + aw / 2 - 4;
+        spawns[nspawns].y = y - 8;
+        nspawns++;
+    }
+}
+
+int game_spawn_count(void) { return nspawns; }
+void game_spawn_get(int i, float *x, float *y) { *x = spawns[i].x; *y = spawns[i].y; }
+
+/* As duas fases existem também no jogo web (levelData) e em src/scenery.c (fundo); tests/ref_scenery.js compara os três. */
 static void build_level(void)
 {
     g_nsolids = 0;
-    /* a fase do jogo web (256 px) ocupa o centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado */
-    add(-32, -24, 384, 24, T_WALL);
-    add(-32, 208, 112, 16, T_BRICK);
-    add(104, 208, 40, 16, T_BRICK);
-    add(176, 208, 40, 16, T_BRICK);
-    add(240, 208, 112, 16, T_BRICK);
-    add(70, 160, 28, 8, T_BRICK);
-    add(222, 160, 28, 8, T_BRICK);
-    add(144, 112, 32, 8, T_BRICK);
-    add(58, 72, 20, 8, T_BRICK);
-    add(242, 72, 20, 8, T_BRICK);
-    add(10, 112, 26, 8, T_BRICK);                                /* novas: espelhadas em torno de x = 160 */
-    add(284, 112, 26, 8, T_BRICK);
-    for (int i = 0; i < 4; i++) add(144 + 8 * i, 208, 8, 8, T_RUBBER);
-    for (int i = 0; i < 4; i++) add(144 + 8 * i, 216, 8, 8, T_RUBBER);
-    add(92, 128, 8, 8, T_RUBBER);
-    add(100, 128, 8, 8, T_RUBBER);
-    add(212, 128, 8, 8, T_RUBBER);
-    add(220, 128, 8, 8, T_RUBBER);
-    add(96, 20, 8, 8, T_SPIKE);
-    add(216, 20, 8, 8, T_SPIKE);
-    for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
-
-    memset(g_pits, 0, sizeof g_pits);
-    g_pits[0].x = 80;  g_pits[0].y = 214; g_pits[0].w = 24; g_pits[0].h = 40;
-    g_pits[1].x = 216; g_pits[1].y = 214; g_pits[1].w = 24; g_pits[1].h = 40;
-
     nspawns = 0;
-    for (int i = 0; i < g_nsolids; i++)
-        if (g_solids[i].t == T_BRICK && g_solids[i].y < 200 && nspawns < 8) {
-            spawns[nspawns].x = g_solids[i].x + g_solids[i].w / 2 - 4;
-            spawns[nspawns].y = g_solids[i].y - 8;
-            nspawns++;
-        }
+    memset(g_pits, 0, sizeof g_pits);
+    g_npits = 0;
+    add(-32, -24, 384, 24, T_WALL);
+    if (g_opts.level == 0) {
+        /* a fase do jogo web (256 px) ocupa o centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado */
+        add(-32, 208, 112, 16, T_BRICK);
+        add(104, 208, 40, 16, T_BRICK);
+        add(176, 208, 40, 16, T_BRICK);
+        add(240, 208, 112, 16, T_BRICK);
+        brick(70, 160, 28, 8, 70, 28);
+        brick(222, 160, 28, 8, 222, 28);
+        brick(144, 112, 32, 8, 144, 32);
+        brick(58, 72, 20, 8, 58, 20);
+        brick(242, 72, 20, 8, 242, 20);
+        brick(10, 112, 26, 8, 10, 26);                           /* novas: espelhadas em torno de x = 160 */
+        brick(284, 112, 26, 8, 284, 26);
+        for (int i = 0; i < 4; i++) add(144 + 8 * i, 208, 8, 8, T_RUBBER);
+        for (int i = 0; i < 4; i++) add(144 + 8 * i, 216, 8, 8, T_RUBBER);
+        add(92, 128, 8, 8, T_RUBBER);
+        add(100, 128, 8, 8, T_RUBBER);
+        add(212, 128, 8, 8, T_RUBBER);
+        add(220, 128, 8, 8, T_RUBBER);
+        add(96, 20, 8, 8, T_SPIKE);
+        add(216, 20, 8, 8, T_SPIKE);
+        for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
+        g_npits = 2;
+        g_pits[0].x = 80;  g_pits[0].y = 214; g_pits[0].w = 24; g_pits[0].h = 40;
+        g_pits[1].x = 216; g_pits[1].y = 214; g_pits[1].w = 24; g_pits[1].h = 40;
+    } else {
+        /* fase 2: chão inteiro, correntes penduradas, espinhos no teto e no chão, anel de gosma no meio, sem lava */
+        add(-32, 216, 384, 8, T_BRICK);
+        brick(-32, 128, 56, 8, 0, 24);                           /* plataformas das bordas: continuam fora da tela, como o chão */
+        brick(296, 128, 56, 8, 296, 24);
+        brick(48, 168, 80, 8, 48, 80);
+        brick(192, 168, 80, 8, 192, 80);
+        brick(88, 176, 8, 16, 88, 8);                            /* pilares sob as plataformas */
+        brick(224, 176, 8, 16, 224, 8);
+        static const int RUB[10][2] = { { 19, 10 }, { 20, 10 }, { 18, 11 }, { 20, 11 }, { 21, 11 }, { 18, 12 }, { 19, 12 }, { 21, 12 }, { 19, 13 }, { 20, 13 } };
+        for (int i = 0; i < 10; i++) add(RUB[i][0] * 8, RUB[i][1] * 8, 8, 8, T_RUBBER);
+        for (int c = 18; c <= 21; c++) add(c * 8, 8, 8, 8, T_SPIKE);            /* teto: pontas para baixo */
+        for (int c = 15; c <= 24; c++) add(c * 8, 208, 8, 8, T_SPIKE);          /* chão: pontas para cima (só o desenho muda) */
+        static const int CH[4][2] = { { 5, 10 }, { 11, 4 }, { 28, 4 }, { 34, 10 } };   /* coluna, última linha */
+        for (int k = 0; k < 4; k++) for (int r = 1; r <= CH[k][1]; r++) add(CH[k][0] * 8, r * 8, 8, 8, T_CHAIN);
+        for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
+    }
 }
 
 /* ---------- retângulos ---------- */
@@ -249,6 +278,14 @@ static void reset_all(void)
     if (g_phase == PH_OVER) g_phase = PH_PLAY;
 }
 
+static int clampi(int v, int a, int b);
+void game_set_level(int n)
+{
+    g_opts.level = clampi(n, 0, GAME_NUM_LEVELS - 1);
+    build_level();
+    reset_all();
+}
+
 void game_init(unsigned seed)
 {
     if (seed) rng_state = seed;
@@ -257,7 +294,7 @@ void game_init(unsigned seed)
     g_overT = 0;
     g_menu_row = 0;
     g_phase = PH_PLAY;
-    g_opts.bots = 0; g_opts.mode = MODE_TIME; g_opts.minutes = 5; g_opts.lives = 3;
+    g_opts.bots = 0; g_opts.mode = MODE_TIME; g_opts.minutes = 5; g_opts.lives = 3; g_opts.level = 0;
     build_level();
     for (int i = 0; i < GAME_MAX_MICE; i++) {
         Mouse *m = &g_mice[i];
@@ -646,7 +683,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
 
     /* lava */
     if (alive || m->state == S_FALLING) {
-        for (int i = 0; i < 2; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
+        for (int i = 0; i < g_npits; i++) if (overlaps(m, &rects[0], &g_pits[i], 0)) {
             for (int b = 0; b < 2; b++) if (m->balloons[b]) fx_burst(m->x + balx(m, b) + BAL_W / 2.0f, m->y + ANCH - ROPE - BAL_H + BAL_BH / 2.0f, m->bc);
             on_death(m);
             if (m->balloons[0] || m->balloons[1]) sfx(SFX_POP, 0);        /* sem balões não há o que estourar */
@@ -845,7 +882,7 @@ void game_handle_start(int pad)
 
 void game_idle(float dt) { g_clock += dt; if (g_phase == PH_OVER) g_overT += dt; }   /* relógio real: lava e letras animam também nas telas */
 
-void game_menu_move(int d) { g_menu_row = clampi(g_menu_row + d, 0, 2); sfx(SFX_MENU_MOVE, 0); }
+void game_menu_move(int d) { g_menu_row = clampi(g_menu_row + d, 0, 3); sfx(SFX_MENU_MOVE, 0); }
 
 void game_menu_change(int d)
 {
@@ -857,6 +894,9 @@ void game_menu_change(int d)
         g_opts.mode = g_opts.mode == MODE_TIME ? MODE_LIVES : MODE_TIME;
         reset_all();
         sfx(SFX_MENU_MODE, 0);
+    } else if (g_menu_row == 3) {
+        const int i = clampi(g_opts.level + d, 0, GAME_NUM_LEVELS - 1);
+        if (i != g_opts.level) { game_set_level(i); sfx(SFX_MENU_VALUE, i); }
     } else if (g_opts.mode == MODE_TIME) {
         const int i = clampi(idx_of(TIMES, g_opts.minutes) + d, 0, 3);
         if (TIMES[i] != g_opts.minutes) { g_opts.minutes = TIMES[i]; reset_all(); sfx(SFX_MENU_VALUE, i); }

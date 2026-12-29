@@ -335,44 +335,87 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   }
 
   /* ---------- Fase (tiles de 8 px) ---------- */
-  /* Fase de 320 px: a fase original (256 px) fica no centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado. */
-  const solids = [
-    { x: -32, y: -24, w: 384, h: 24, t: 'wall' },
-    { x: -32, y: 208, w: 112, h: 16, t: 'brick', art: [0, 208, 80, 16] },
-    { x: 104, y: 208, w: 40, h: 16, t: 'brick', art: [104, 208, 40, 16] },
-    { x: 176, y: 208, w: 40, h: 16, t: 'brick', art: [176, 208, 40, 16] },
-    { x: 240, y: 208, w: 112, h: 16, t: 'brick', art: [240, 208, 80, 16] },
-    { x: 70, y: 160, w: 28, h: 8, t: 'brick' },
-    { x: 222, y: 160, w: 28, h: 8, t: 'brick' },
-    { x: 144, y: 112, w: 32, h: 8, t: 'brick' },
-    { x: 58, y: 72, w: 20, h: 8, t: 'brick' },
-    { x: 242, y: 72, w: 20, h: 8, t: 'brick' },
-    { x: 10, y: 112, w: 26, h: 8, t: 'brick' },
-    { x: 284, y: 112, w: 26, h: 8, t: 'brick' },
-    { x: 144, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 152, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 160, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 168, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 144, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 152, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 160, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 168, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 92, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 100, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 212, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 220, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
-    { x: 96, y: 20, w: 8, h: 8, t: 'spike' },
-    { x: 216, y: 20, w: 8, h: 8, t: 'spike' }
-  ];
+  /* A fase atual é trocada por loadLevel(n): solids, pits, SPAWNS e o fundo (bg) são refeitos. Os mesmos dados existem em src/game.c e src/scenery.c. */
+  const NUM_LEVELS = 2;
+  let solids = [], rubbers = [], chains = [], rubKey = {}, spikes = [], pits = [], SPAWNS = [], curLevel = 0;
 
-  for (let x = 0; x < W; x += 8) solids.push({ x: x, y: 0, w: 8, h: 8, t: 'chain', flash: 0 });   /* teto de corrente */
-  const rubbers = solids.filter(function (s) { return s.t === 'rubber'; });
-  const chains = solids.filter(function (s) { return s.t === 'chain'; });
-  const rubKey = {};
-  rubbers.forEach(function (r) { rubKey[r.x + ',' + r.y] = true; });
-  const spikes = solids.filter(function (s) { return s.t === 'spike'; });
-  /* buracos no chão: quem cai neles morre (o buraco do meio é tapado pela borracha) */
-  const pits = [{ x: 80, y: 214, w: 24, h: 40 }, { x: 216, y: 214, w: 24, h: 40 }];
+  function levelData(n) {
+    const L = [], P = [];
+    if (n === 0) {
+      /* Fase de 320 px: a fase original (256 px) fica no centro, deslocada em +32; as bordas ganham chão e uma plataforma de cada lado. */
+      L.push(
+      { x: -32, y: -24, w: 384, h: 24, t: 'wall' },
+      { x: -32, y: 208, w: 112, h: 16, t: 'brick', art: [0, 208, 80, 16] },
+      { x: 104, y: 208, w: 40, h: 16, t: 'brick', art: [104, 208, 40, 16] },
+      { x: 176, y: 208, w: 40, h: 16, t: 'brick', art: [176, 208, 40, 16] },
+      { x: 240, y: 208, w: 112, h: 16, t: 'brick', art: [240, 208, 80, 16] },
+      { x: 70, y: 160, w: 28, h: 8, t: 'brick' },
+      { x: 222, y: 160, w: 28, h: 8, t: 'brick' },
+      { x: 144, y: 112, w: 32, h: 8, t: 'brick' },
+      { x: 58, y: 72, w: 20, h: 8, t: 'brick' },
+      { x: 242, y: 72, w: 20, h: 8, t: 'brick' },
+      { x: 10, y: 112, w: 26, h: 8, t: 'brick' },
+      { x: 284, y: 112, w: 26, h: 8, t: 'brick' },
+      { x: 144, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 152, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 160, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 168, y: 208, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 144, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 152, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 160, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 168, y: 216, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 92, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 100, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 212, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 220, y: 128, w: 8, h: 8, t: 'rubber', flash: 0 },
+      { x: 96, y: 20, w: 8, h: 8, t: 'spike' },
+      { x: 216, y: 20, w: 8, h: 8, t: 'spike' }
+      );
+      for (let x = 0; x < W; x += 8) L.push({ x: x, y: 0, w: 8, h: 8, t: 'chain', flash: 0 });   /* teto de corrente */
+      /* buracos no chão: quem cai neles morre (o buraco do meio é tapado pela borracha) */
+      P.push({ x: 80, y: 214, w: 24, h: 40 }, { x: 216, y: 214, w: 24, h: 40 });
+    } else {
+      /* Fase 2: chão inteiro, quatro correntes penduradas, espinhos no teto e no chão, anel de gosma no meio. Sem lava. */
+      L.push(
+        { x: -32, y: -24, w: 384, h: 24, t: 'wall' },
+        { x: -32, y: 216, w: 384, h: 8, t: 'brick', art: [0, 216, 320, 8] },
+        { x: -32, y: 128, w: 56, h: 8, t: 'brick', art: [0, 128, 24, 8] },       /* plataformas das bordas (continuam fora da tela, como o chão) */
+        { x: 296, y: 128, w: 56, h: 8, t: 'brick', art: [296, 128, 24, 8] },
+        { x: 48, y: 168, w: 80, h: 8, t: 'brick' },
+        { x: 192, y: 168, w: 80, h: 8, t: 'brick' },
+        { x: 88, y: 176, w: 8, h: 16, t: 'brick', nograss: true },                /* pilares sob as plataformas */
+        { x: 224, y: 176, w: 8, h: 16, t: 'brick', nograss: true }
+      );
+      [[19, 10], [20, 10], [18, 11], [20, 11], [21, 11], [18, 12], [19, 12], [21, 12], [19, 13], [20, 13]].forEach(function (c) {
+        L.push({ x: c[0] * 8, y: c[1] * 8, w: 8, h: 8, t: 'rubber', flash: 0 });
+      });
+      for (let c = 18; c <= 21; c++) L.push({ x: c * 8, y: 8, w: 8, h: 8, t: 'spike' });                  /* no teto: pontas para baixo */
+      for (let c = 15; c <= 24; c++) L.push({ x: c * 8, y: 208, w: 8, h: 8, t: 'spike', flip: true });    /* no chão: pontas para cima */
+      [[5, 10], [11, 4], [28, 4], [34, 10]].forEach(function (cl) {                                       /* correntes penduradas: coluna, última linha */
+        for (let r = 1; r <= cl[1]; r++) L.push({ x: cl[0] * 8, y: r * 8, w: 8, h: 8, t: 'chain', flash: 0 });
+      });
+      for (let x = 0; x < W; x += 8) L.push({ x: x, y: 0, w: 8, h: 8, t: 'chain', flash: 0 });            /* teto de corrente */
+    }
+    return { solids: L, pits: P };
+  }
+
+  function loadLevel(n) {
+    curLevel = n;
+    const d = levelData(n);
+    solids = d.solids; pits = d.pits;
+    rubbers = solids.filter(function (s) { return s.t === 'rubber'; });
+    chains = solids.filter(function (s) { return s.t === 'chain'; });
+    rubKey = {};
+    rubbers.forEach(function (r) { rubKey[r.x + ',' + r.y] = true; });
+    spikes = solids.filter(function (s) { return s.t === 'spike'; });
+    /* pontos de nascimento: plataformas flutuantes com pelo menos 16 px de arte (pilares ficam de fora) */
+    SPAWNS = [];
+    solids.forEach(function (s) {
+      const a = s.art || [s.x, s.y, s.w, s.h];
+      if (s.t === 'brick' && s.y < 200 && a[2] >= 16) SPAWNS.push({ x: a[0] + a[2] / 2 - 4, y: s.y - 8 });
+    });
+    paintBackground();
+  }
 
   /* ruído determinístico por posição (a fase é pintada uma vez, então o visual não muda a cada quadro) */
   function hh(x, y) {
@@ -415,9 +458,9 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   }
   /* espinhos metálicos: placa de aço em cima e duas pontas viradas para baixo */
   const SPIKE = ['77777777', '65666656', '55555555', '66755766', '66.55.66', '6......6', '7......7', '........'];   /* sprite do usuário (8x8) */
-  function drawSpike(g, x, y) {
+  function drawSpike(g, x, y, flip) {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      const v = SPIKE[r][c]; if (v === '.') continue;
+      const v = SPIKE[flip ? 7 - r : r][c]; if (v === '.') continue;
       g.fillStyle = PAL[+v]; g.fillRect(x + c, y + r, 1, 1);
     }
   }
@@ -488,19 +531,21 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
 
   const bg = document.createElement('canvas');
   bg.width = W; bg.height = H;
-  (function paintBackground() {
+  function paintBackground() {
     const b = bg.getContext('2d');
     b.fillStyle = PAL[0]; b.fillRect(0, 0, W, H);
     solids.forEach(function (s) {
       if (s.t === 'brick') {
         const a = s.art || [s.x, s.y, s.w, s.h];
+        if (s.nograss) { drawBricks(b, a[0], a[1], a[2], a[3]); return; }
         drawBricks(b, a[0], a[1] + 4, a[2], a[3] - 4);
         drawGrass(b, a[0], a[1], a[2]);
       } else if (s.t === 'spike') {
-        drawSpike(b, s.x, s.y);
+        drawSpike(b, s.x, s.y, s.flip);
       }
     });
-  })();
+  }
+  loadLevel(0);
 
   /* ---------- Física (valores em px/s, ajustados para o ratinho de 8 px) ---------- */
   const DEFAULTS = { gravity: 285, flap: 112, airAccel: 165, maxAirSpeed: 75, airDrag: 34, balloon: 1, rope: 2, chainSlap: 1, chainCool: 2 };
@@ -514,7 +559,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   const ANCH = 1;                           /* linha do topo da cabeça no sprite */
   const ropeLen = function () { return P.rope; };
   const sep = function (s) { return Math.ceil(3.5 * s); };
-  const opts = { hitbox: false, sound: true, bots: 1, minutes: 2, mode: 'time', lives: 3 };
+  const opts = { hitbox: false, sound: true, bots: 1, minutes: 2, mode: 'time', lives: 3, level: 0 };
   const LIVES = [3, 5, 7, 9];                 /* vidas por ratinho no modo vidas */
   const TIMES = [1, 2, 3, 5];                 /* durações possíveis da partida (min) */
 
@@ -541,8 +586,6 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   let phase = 'title', overT = 0, overMsg = '', overTitle = '', menuRow = 0;   /* title | play | paused | over */   /* title | play | over */
   const debris = [];                                /* agulha e asa soltas no nocaute */
 
-  /* pontos de nascimento: as 7 plataformas flutuantes */
-  const SPAWNS = solids.filter(function (s) { return s.t === 'brick' && s.y < 200; }).map(function (s) { return { x: s.x + s.w / 2 - 4, y: s.y - 8 }; });
   function pickSpawn(m) {
     const h = m.spawnHist || (m.spawnHist = []);
     let ok = SPAWNS.map(function (_, i) { return i; }).filter(function (i) { return !(h.length >= 2 && h[0] === i && h[1] === i); });   /* no máx. 2 vezes seguidas no mesmo ponto */
@@ -935,8 +978,8 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   document.getElementById('game').addEventListener('pointerdown', function (e) {
     const r = this.getBoundingClientRect(), cx = (e.clientX - r.left) / r.width * W, cy = (e.clientY - r.top) / r.height * SCR_H - OY;
     if (phase === 'title') {
-      if (cy >= 126 && cy < 174) { menuRow = Math.floor((cy - 126) / 16); menuChange(cx < W / 2 ? -1 : 1); }
-      else if (cy >= 178) handleStart();
+      if (cy >= 126 && cy < 190) { menuRow = Math.floor((cy - 126) / 16); menuChange(cx < W / 2 ? -1 : 1); }
+      else if (cy >= 190) handleStart();
     } else if (phase === 'paused' || phase === 'over') handleStart();
   });
   function bindHold(id, onDown, onUp) {
@@ -971,11 +1014,16 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
     const i = clamp(LIVES.indexOf(opts.lives) + d, 0, LIVES.length - 1);
     if (LIVES[i] !== opts.lives) { setLives(LIVES[i]); blip(500 + i * 90, 500 + i * 90, 0.05, 'square', 0.04); }
   }
-  function menuMove(d) { menuRow = clamp(menuRow + d, 0, 2); blip(380, 380, 0.03, 'square', 0.03); }
+  function changeLevel(d) {
+    const i = clamp(opts.level + d, 0, NUM_LEVELS - 1);
+    if (i !== opts.level) { setLevel(i); blip(500 + i * 90, 500 + i * 90, 0.05, 'square', 0.04); }
+  }
+  function menuMove(d) { menuRow = clamp(menuRow + d, 0, 3); blip(380, 380, 0.03, 'square', 0.03); }
   function menuChange(d) {
     if (menuRow === 0) changePlayers(d);
     else if (menuRow === 1) { setMode(opts.mode === 'time' ? 'lives' : 'time'); blip(620, 620, 0.05, 'square', 0.04); }
-    else if (opts.mode === 'time') changeTime(d); else changeLives(d);
+    else if (menuRow === 2) { if (opts.mode === 'time') changeTime(d); else changeLives(d); }
+    else changeLevel(d);
   }
   let padDirPrev = 0, padDirPrevY = 0, padStartPrev = false;
   function padSelect() {
@@ -1601,10 +1649,10 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
         drawText(ctx, T[i], lx, ly, 16, PAL[10]);
       }
       const n = opts.bots + 1;
-      const rows = [n + (n === 1 ? ' JOGADOR' : ' JOGADORES'), 'MODO ' + (opts.mode === 'time' ? 'TEMPO' : 'VIDAS'), opts.mode === 'time' ? opts.minutes + ' MIN' : opts.lives + ' VIDAS'];
+      const rows = [n + (n === 1 ? ' JOGADOR' : ' JOGADORES'), 'MODO ' + (opts.mode === 'time' ? 'TEMPO' : 'VIDAS'), opts.mode === 'time' ? opts.minutes + ' MIN' : opts.lives + ' VIDAS', 'FASE ' + (opts.level + 1)];
       rows.forEach(function (t, i) { drawTextC(ctx, '<  ' + t + '  >', 130 + i * 16, 8, i === menuRow ? PAL[10] : PAL[13], null); });
-      if (blinkOn) drawTextC(ctx, lastInput === 'pad' ? 'APERTE START PARA INICIAR' : lastInput === 'touch' ? 'TOQUE PARA INICIAR' : 'APERTE ENTER PARA INICIAR', 186, 8, PAL[7], null);
-      if (lastInput !== 'touch') drawTextC(ctx, lastInput === 'pad' ? 'SELECT ENTRA OU SAI' : 'BACKSPACE ENTRA OU SAI', 204, 8, PAL[13], null);
+      if (blinkOn) drawTextC(ctx, lastInput === 'pad' ? 'APERTE START PARA INICIAR' : lastInput === 'touch' ? 'TOQUE PARA INICIAR' : 'APERTE ENTER PARA INICIAR', 194, 8, PAL[7], null);
+      if (lastInput !== 'touch') drawTextC(ctx, lastInput === 'pad' ? 'SELECT ENTRA OU SAI' : 'BACKSPACE ENTRA OU SAI', 208, 8, PAL[13], null);
     } else if (phase === 'paused') {
       drawTextC(ctx, 'PAUSADO', 84, 16, PAL[10], null);
       drawTextC(ctx, lastInput === 'pad' ? 'START CONTINUA' : lastInput === 'touch' ? 'TOQUE CONTINUA' : 'ENTER CONTINUA', 116, 8, PAL[7], null);
@@ -1740,7 +1788,13 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   function updateSub() {
     const n = opts.bots;
     const modo = opts.mode === 'time' ? 'Modo tempo · ' + opts.minutes + (opts.minutes === 1 ? ' minuto' : ' minutos') : 'Modo vidas · ' + opts.lives + ' vidas';
-    subEl.textContent = modo + ' · ' + (n + 1) + (n ? ' ratinhos (humanos entram com Select / Backspace)' : ' ratinho');
+    subEl.textContent = modo + ' · Fase ' + (opts.level + 1) + ' · ' + (n + 1) + (n ? ' ratinhos (humanos entram com Select / Backspace)' : ' ratinho');
+  }
+  function setLevel(n) {
+    opts.level = n;
+    loadLevel(n);
+    updateSub();
+    resetAll();
   }
   function setMode(m) {
     opts.mode = m;
