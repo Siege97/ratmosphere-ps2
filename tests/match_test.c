@@ -327,6 +327,37 @@ static void test_menu(void)
             float x, y; game_spawn_get(i, &x, &y);
             CHECK(x >= 0 && x + 8 <= 320 && y > 0 && y < 200, "ponto de nascimento %d na tela (%.0f, %.0f)", i, x, y);
         }
+        {   /* ondas nas correntes: teto <-> pendurada */
+            Solid *top = NULL, *bot = NULL, *ceil_c = NULL, *far_ceil = NULL, *colTop = NULL, *colBot = NULL;
+            for (int i = 0; i < g_nsolids; i++) {
+                Solid *c = &g_solids[i];
+                if (c->t != T_CHAIN) continue;
+                if (c->x == 40 && c->y == 8) top = c;
+                if (c->x == 40 && c->y == 80) bot = c;
+                if (c->x == 40 && c->y == 0) ceil_c = c;
+                if (c->x == 200 && c->y == 0) far_ceil = c;
+                if (c->x == 88 && c->y == 8) colTop = c;
+                if (c->x == 88 && c->y == 32) colBot = c;
+            }
+            CHECK(top && bot && ceil_c && far_ceil && colTop && colBot, "correntes da fase 2 encontradas");
+            g_clock = 10.0f;
+            game_chain_wave(bot, bot->x + 4, 100);              /* bateu na ponta de baixo da coluna 5: o mouse está à direita */
+            CHECK(ceil_c->hit_on, "batida na pendurada balança o teto ligado a ela");
+            CHECK(!far_ceil->hit_on, "o teto longe da batida não mexe");
+            CHECK(top->hit_on && bot->hit_on && top->hit_dir == -1 && bot->hit_dir == -1, "a coluna balança para longe do ratinho (dir %d)", bot->hit_dir);
+            CHECK(bot->hit_t0 < top->hit_t0, "a onda sai do ponto batido e sobe (%.3f < %.3f)", bot->hit_t0, top->hit_t0);
+            CHECK(bot->hit_amp > top->hit_amp, "os elos de baixo balançam mais (%.2f > %.2f)", bot->hit_amp, top->hit_amp);
+            int moved = 0;
+            for (float t = 10.0f; t < 11.0f; t += 0.01f) { g_clock = t; if (game_chain_dx(bot) != 0) moved = 1; }
+            CHECK(moved && game_chain_dy(bot) == 0 && game_chain_dx(ceil_c) == 0, "pendurada só balança de lado, teto só sobe e desce");
+            for (int i = 0; i < g_nsolids; i++) g_solids[i].hit_on = 0;
+            g_clock = 20.0f;
+            game_chain_wave(ceil_c, 68, 68);                     /* bateu no teto entre as colunas 5 (x=40) e 11 (x=88), a 24 px de cada uma */
+            CHECK(top->hit_on && bot->hit_on && colTop->hit_on && top->hit_dir == -1 && colTop->hit_dir == 1, "batida no teto balança as colunas ligadas, cada uma para longe do ratinho (%d, %d)", top->hit_dir, colTop->hit_dir);
+            CHECK(top->hit_t0 < bot->hit_t0, "a onda desce pela coluna (%.3f < %.3f)", top->hit_t0, bot->hit_t0);
+            CHECK(colTop->hit_t0 < colBot->hit_t0, "a coluna curta também (%.3f < %.3f)", colTop->hit_t0, colBot->hit_t0);
+            for (int i = 0; i < g_nsolids; i++) g_solids[i].hit_on = 0;
+        }
         game_menu_change(+1);
         CHECK(g_opts.level == 1, "fase limitada a 2 (%d)", g_opts.level);
         game_menu_change(-1);

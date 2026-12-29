@@ -324,7 +324,7 @@ static void draw_chains(const View *v)
         const Solid *c = &g_solids[i];
         if (c->t != T_CHAIN) continue;
         const float cx = (float)scenery_chain_cell_x(c);
-        tsprite(v, &tex_balloon, c->x, c->y + game_chain_dy(c), 8, 8, cx, 0, cx + 8, 8);
+        tsprite(v, &tex_balloon, c->x + game_chain_dx(c), c->y + game_chain_dy(c), 8, 8, cx, 0, cx + 8, 8);
     }
 }
 

@@ -442,10 +442,45 @@ Input game_make_input(int left, int right, int up, int down, int flap_edge, int 
 
 int game_chain_dy(const Solid *c)
 {
-    if (!c->hit_on) return 0;
+    if (!c->hit_on || c->y > 0) return 0;
     float u = (g_clock - c->hit_t0) / 0.32f;
     if (u < 0 || u >= 1) return 0;
     return (int)jsround(c->hit_amp * sinf(3.14159265f * u));
+}
+
+int game_chain_dx(const Solid *c)
+{
+    if (!c->hit_on || c->y <= 0) return 0;
+    const double u = ((double)g_clock - (double)c->hit_t0) / 0.7;
+    if (u < 0 || u >= 1) return 0;
+    return (int)jsround((double)c->hit_amp * c->hit_dir * sin(2 * 3.14159265358979323846 * u) * (1 - u));
+}
+
+/* Onda de uma batida na corrente: x0 = centro da fonte, mx = centro do ratinho (o balanço vai para o lado oposto). Elos do teto a menos
+   de 48 px sobem e descem com atraso crescente; as correntes penduradas ligadas a eles balançam (a onda desce pela coluna) e, se a
+   batida foi numa pendurada, a onda sobe por ela. Igual a chainWave do jogo web. */
+void game_chain_wave(const Solid *src, float x0, float mx)
+{
+    for (int s = 0; s < g_nsolids; s++) {
+        Solid *c = &g_solids[s];
+        if (c->t != T_CHAIN) continue;
+        const float dist = fabsf(c->x + 4 - x0);
+        if (dist >= 48) continue;
+        const float base = dist < 12 ? 2.0f : dist < 28 ? 1.6f : 1.0f;
+        if (c->y <= 0) { c->hit_on = 1; c->hit_t0 = g_clock + dist * 0.003f; c->hit_amp = base; continue; }
+        int i = 0, n = 0;                                     /* posição na coluna (0 = a de cima) e tamanho da coluna */
+        for (int q = 0; q < g_nsolids; q++) {
+            const Solid *o = &g_solids[q];
+            if (o->t != T_CHAIN || o->y <= 0 || o->x != c->x) continue;
+            n++;
+            if (o->y < c->y) i++;
+        }
+        const int steps = (src->y > 0 && src->x == c->x) ? n - 1 - i : i;     /* a onda sai do ponto batido */
+        c->hit_on = 1;
+        c->hit_t0 = g_clock + dist * 0.003f + steps * 0.02f;
+        c->hit_amp = base * 1.5f * (0.4f + 0.6f * (float)(i + 1) / (float)n);
+        c->hit_dir = mx < c->x + 4 ? 1 : -1;
+    }
 }
 
 /* ---------- física (stepMouse) ---------- */
@@ -645,12 +680,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
             m->vy = fminf(420, fmaxf(fabsf(vyb) * 0.8f, 45) * P_CHAIN_SLAP * heatMul);
             end_dash(m);
             m->vx += (rndf() < 0.5f ? -14.0f : 14.0f);
-            for (int i = 0; i < g_nsolids; i++) {
-                Solid *c = &g_solids[i];
-                if (c->t != T_CHAIN) continue;
-                const float dist = fabsf(c->x + 4 - (m->x + 4));
-                if (dist < 48) { c->hit_on = 1; c->hit_t0 = g_clock + dist * 0.003f; c->hit_amp = dist < 12 ? 2.0f : dist < 28 ? 1.6f : 1.0f; }
-            }
+            game_chain_wave(bonked, bonked->y > 0 ? bonked->x + 4 : m->x + 4, m->x + 4);
             if (m->ctl >= 0) sfx(SFX_CHAIN, 0);
         } else if (balBrick) { m->vy = fmaxf(fabsf(vyb) * 0.8f, 45) * 0.5f; sfx(SFX_BONK, 0); }
         else { m->vy = -vyb * 0.35f; sfx(SFX_BONK, 0); }

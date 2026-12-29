@@ -21,6 +21,7 @@ typedef struct {
     float flash;                 /* borracha: tempo restante do "achatar" */
     int hit_on;                  /* corrente: animação de onda */
     float hit_t0, hit_amp;
+    int hit_dir;                 /* corrente pendurada: lado do balanço (+1 direita, -1 esquerda) */
 } Solid;
 
 typedef enum { S_ALIVE, S_FALLING, S_DOWN, S_GONE, S_PLUNGE, S_OUT } MState;
@@ -134,7 +135,9 @@ Input game_make_input_for(int slot, int left, int right, int up, int down, int f
 /* Retângulos do ratinho: corpo + balões. scenery=1 -> caixas de colisão com o cenário (50% menores). */
 int game_rects(const Mouse *m, int scenery, Rect out[3]);
 /* Deslocamento vertical (px) da animação de onda de um elo de corrente. */
-int game_chain_dy(const Solid *c);
+int game_chain_dy(const Solid *c);                   /* corrente do teto: sobe e desce */
+int game_chain_dx(const Solid *c);                   /* corrente pendurada (y > 0): balança de lado */
+void game_chain_wave(const Solid *src, float x0, float mx);   /* onda de uma batida (ver chainWave no jogo web) */
 
 /* Animação (para o desenho) */
 int game_balx(const Mouse *m, int i);          /* x do balão i em relação ao ratinho */

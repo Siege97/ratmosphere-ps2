@@ -134,7 +134,7 @@ int main(void)
         for (int i = 0; i < g_nsolids; i++) {
             Solid *c = &g_solids[i];
             if (c->t != T_CHAIN) continue;
-            if (k % 4 == 0) { c->hit_on = 1; c->hit_t0 = g_clock - 0.01f * k; c->hit_amp = 1.6f; }
+            if (k % 4 == 0) { c->hit_on = 1; c->hit_t0 = g_clock - 0.01f * k; c->hit_amp = 1.6f + 0.1f * k; c->hit_dir = k % 8 == 0 ? 1 : -1; }
             printf("CHAIN2 n=%d\n", k);
             scenery_draw_chain_px(log_fill, NULL, c);
             k++;

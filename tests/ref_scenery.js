@@ -108,7 +108,7 @@ for (const lv of [0, 1]) {
     mod.drawSlime(recorder(), r, 0.5);
   });
   mod.chains.forEach((c, n) => {
-    if (n % 4 === 0) c.hit = { t0: 3.0 - 0.01 * n, amp: 1.6 };
+    if (n % 4 === 0) c.hit = { t0: 3.0 - 0.01 * n, amp: 1.6 + 0.1 * n, dir: n % 8 === 0 ? 1 : -1 };
     out += `CHAIN2 n=${n}\n`;
     mod.drawChain(recorder(), c);
   });

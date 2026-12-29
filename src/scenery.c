@@ -203,11 +203,11 @@ int scenery_chain_cell_x(const Solid *c) { return (chain_vertical(c) ? CHAIN_VCE
 void scenery_draw_chain_px(FillFn fn, void *ctx, const Solid *c)
 {
     Sink g = { fn, ctx, 1.0 };
-    const int off = scenery_chain_tile(c) ? 8 : 0, dy = game_chain_dy(c);
+    const int off = scenery_chain_tile(c) ? 8 : 0, dy = game_chain_dy(c), dx = game_chain_dx(c);
     for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {
         const char v = chain_vertical(c) ? CHAIN[k][off + r] : CHAIN[r][off + k];
         if (v == '.') continue;
-        fill(&g, (int)c->x + k, (int)c->y + r + dy, 1, 1, v - '0');
+        fill(&g, (int)c->x + k + dx, (int)c->y + r + dy, 1, 1, v - '0');
     }
 }
 
