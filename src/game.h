@@ -22,6 +22,7 @@ typedef struct {
     int hit_on;                  /* corrente: animação de onda */
     float hit_t0, hit_amp;
     int hit_dir;                 /* corrente pendurada: lado do balanço (+1 direita, -1 esquerda) */
+    int lock;                    /* corrente pendurada: bloco (cadeado) na ponta; quem bate nele fica atordoado */
 } Solid;
 
 typedef enum { S_ALIVE, S_FALLING, S_DOWN, S_GONE, S_PLUNGE, S_OUT } MState;
@@ -34,6 +35,7 @@ typedef struct {
     float downT, blink, flapT, flapCd, cen;
     int balloons[2];
     float dashT, dashCd, dashReload, chainHeat;
+    float stun;                  /* atordoado: ignora os controles enquanto > 0 (s) */
     int dashUsed, dashV, dashU, dashDir;
     int plopped;
     float walkT;                 /* tempo andando no chão (anima as pernas) */

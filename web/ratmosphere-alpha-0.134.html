@@ -392,7 +392,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
       for (let c = 18; c <= 21; c++) L.push({ x: c * 8, y: 8, w: 8, h: 8, t: 'spike' });                  /* no teto: pontas para baixo */
       for (let c = 15; c <= 24; c++) L.push({ x: c * 8, y: 208, w: 8, h: 8, t: 'spike', flip: true });    /* no chão: pontas para cima */
       [[5, 10], [11, 4], [28, 4], [34, 10]].forEach(function (cl) {                                       /* correntes penduradas: coluna, última linha */
-        for (let r = 1; r <= cl[1]; r++) L.push({ x: cl[0] * 8, y: r * 8, w: 8, h: 8, t: 'chain', flash: 0 });
+        for (let r = 1; r <= cl[1]; r++) L.push({ x: cl[0] * 8, y: r * 8, w: 8, h: 8, t: 'chain', flash: 0, lock: r === cl[1] });   /* o último elo é o bloco */
       });
       for (let x = 0; x < W; x += 8) L.push({ x: x, y: 0, w: 8, h: 8, t: 'chain', flash: 0 });            /* teto de corrente */
     }
@@ -505,6 +505,9 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
       c.hit = { t0: clock + dist * 0.003 + steps * 0.02, amp: base * 1.5 * (0.4 + 0.6 * (i + 1) / n), dir: mx < c.x + 4 ? 1 : -1 };
     });
   }
+  /* bloco na ponta das correntes penduradas (Cadeado8x8.png; o preto do desenho é transparente): quem bate nele fica atordoado */
+  const LOCK = ['....5555', '77776666', '66665555', '77776666', '66665555', '77776666', '66665555', '.5776650'];
+  const STUN_TIME = 0.10;
   function drawChain(g, c) {
     /* corrente pendurada (abaixo do teto, y > 0): o mesmo desenho girado 90°, com os elos alternando ao longo de y */
     const vert = c.y > 0, off = ((vert ? c.y : c.x) / 8) % 2 ? 8 : 0;
@@ -513,7 +516,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
     const dy = on && !vert ? Math.round(c.hit.amp * Math.sin(Math.PI * u)) : 0;
     const dx = on && vert ? Math.round(c.hit.amp * c.hit.dir * Math.sin(2 * Math.PI * u) * (1 - u)) : 0;
     for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
-      const v = vert ? CHAIN[k][off + r] : CHAIN[r][off + k]; if (v === '.') continue;
+      const v = c.lock ? LOCK[r][k] : vert ? CHAIN[k][off + r] : CHAIN[r][off + k]; if (v === '.') continue;
       g.fillStyle = PAL[+v]; g.fillRect(c.x + k + dx, c.y + r + dy, 1, 1);
     }
   }
@@ -620,7 +623,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
   }
   function respawn(m) {
     if (m.out) { m.state = 'out'; m.balloons = [false, false]; return; }
-    m.chainHeat = 0;
+    m.chainHeat = 0; m.stun = 0;
     const sp = pickSpawn(m);
     m.x = sp.x; m.y = sp.y; m.vx = 0; m.vy = 0; m.facing = sp.x < W / 2 - 4 ? 1 : -1;
     m.state = 'alive'; m.balloons = [true, true]; m.cen = 0;
@@ -1166,6 +1169,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
 
   function endDash(m) { m.dashT = 0; m.dashV = false; m.dashU = false; }
 
+  const NO_INPUT = { dir: 0, flap: false, dash: 0, dashY: false, dashU: false };
   function stepMouse(m, inp, dt) {
     if (m.chainHeat > 0) m.chainHeat = Math.max(0, m.chainHeat - dt * P.chainCool);      /* contador oculto da corrente esfria */
     if (m.state === 'out') return;
@@ -1196,6 +1200,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
     if (m.dashUsed && m.dashCd <= 0 && m.dashT <= 0 && m.grounded && m.state === 'alive') rechargeDash(m);
     if (m.dashUsed && m.state === 'alive' && (m.dashReload -= dt) <= 0) rechargeDash(m);   /* também recarrega sozinho em 1,5 s */
     if (m.bumpCd > 0) m.bumpCd -= dt;
+    if (m.stun > 0) { m.stun -= dt; inp = NO_INPUT; }            /* atordoado: ignora os controles (a física continua) */
     if (m.state !== 'alive') { endDash(m); m.dashUsed = false; }
     const alive = m.state === 'alive';
     const nb = alive ? (m.balloons[0] ? 1 : 0) + (m.balloons[1] ? 1 : 0) : 0;
@@ -1264,7 +1269,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
           if (dirX > 0 ? pl + r.w > sd.x + 0.01 : pl < sd.x + sd.w - 0.01) { pend.push([sd, r]); continue; }
           m.x = dirX > 0 ? sd.x - (r.ox + r.w) : sd.x + sd.w - r.ox;
           if (r.k === 'body' && !(sd.t === 'chain' && sd.y > 0)) bodyWall = true;    /* corrente (como a do teto) não recarrega o dash */
-          if (!hitX || sd.t === 'rubber') hitX = sd;
+          if (!hitX || sd.t === 'rubber' || sd.lock) hitX = sd;                    /* o bloco da ponta tem prioridade (atordoa) */
         }
       }
     }
@@ -1276,6 +1281,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
         m.vx = -dirX * Math.min(420, Math.max(Math.abs(m.vx) * 0.8, 45) * P.chainSlap * heatMul); endDash(m);
         m.vy += (Math.random() < 0.5 ? -1 : 1) * 14;          /* empurrão leve em direção vertical aleatória */
         chainWave(hitX.x + 4, m.x + 4, hitX);
+        if (hitX.lock) m.stun = STUN_TIME;
         if (m.ctl) SFX.chainSample();
       }
       else m.vx = m.grounded ? 0 : -m.vx * 0.35;
@@ -1303,7 +1309,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
           m.y = sd.y + sd.h - r.oy;
           if (r.k === 'body' && sd.t !== 'chain') bodyWall = true;
           if (r.k === 'bal' && sd.t === 'brick') balBrick = true;
-          if (!bonked || sd.t === 'rubber') bonked = sd;
+          if (!bonked || sd.t === 'rubber' || sd.lock) bonked = sd;
         }
       }
     }
@@ -1333,6 +1339,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
         m.vy = Math.min(420, Math.max(Math.abs(vyb) * 0.8, 45) * P.chainSlap * heatMul); endDash(m);
         m.vx += (Math.random() < 0.5 ? -1 : 1) * 14;          /* empurrão leve em direção horizontal aleatória */
         chainWave(bonked.y > 0 ? bonked.x + 4 : m.x + 4, m.x + 4, bonked);
+        if (bonked.lock) m.stun = STUN_TIME;
         if (m.ctl) SFX.chainSample();      /* som original da corrente (SFX.chainNovo guarda o clink baseado no WAV) */
       }
       else if (balBrick) { m.vy = Math.max(Math.abs(vyb) * 0.8, 45) * 0.5; SFX.bonk(); }   /* balões na terra: metade do quique da gosma */

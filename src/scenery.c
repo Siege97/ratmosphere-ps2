@@ -197,15 +197,18 @@ static const char *const CHAIN[8] = { "................", "................", "7
 
 /* a corrente pendurada (abaixo do teto) usa o mesmo desenho girado 90 graus, com os elos alternando ao longo de y */
 static int chain_vertical(const Solid *c) { return c->y > 0; }
+/* bloco (cadeado) na ponta das correntes penduradas; o preto do desenho é transparente */
+static const char *const LOCK[8] = { "....5555", "77776666", "66665555", "77776666", "66665555", "77776666", "66665555", ".5776650" };
 int scenery_chain_tile(const Solid *c) { return (chain_vertical(c) ? (int)c->y / 8 : (int)c->x / 8) % 2; }
-int scenery_chain_cell_x(const Solid *c) { return (chain_vertical(c) ? CHAIN_VCELL_X : CHAIN_CELL_X) + scenery_chain_tile(c) * 8; }
+int scenery_chain_cell_x(const Solid *c) { return c->lock ? LOCK_CELL_X : (chain_vertical(c) ? CHAIN_VCELL_X : CHAIN_CELL_X) + scenery_chain_tile(c) * 8; }
+int scenery_chain_cell_y(const Solid *c) { return c->lock ? LOCK_CELL_Y : 0; }
 
 void scenery_draw_chain_px(FillFn fn, void *ctx, const Solid *c)
 {
     Sink g = { fn, ctx, 1.0 };
     const int off = scenery_chain_tile(c) ? 8 : 0, dy = game_chain_dy(c), dx = game_chain_dx(c);
     for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {
-        const char v = chain_vertical(c) ? CHAIN[k][off + r] : CHAIN[r][off + k];
+        const char v = c->lock ? LOCK[r][k] : chain_vertical(c) ? CHAIN[k][off + r] : CHAIN[r][off + k];
         if (v == '.') continue;
         fill(&g, (int)c->x + k + dx, (int)c->y + r + dy, 1, 1, v - '0');
     }
@@ -247,4 +250,8 @@ void scenery_build(void)
             const char w = CHAIN[k][tile * 8 + r];                          /* versão girada, para as correntes penduradas */
             g_balloon_atlas[r * BAL_ATLAS_W + CHAIN_VCELL_X + tile * 8 + k] = w == '.' ? 0 : pal_rgba(w - '0');
         }
+    for (int r = 0; r < 8; r++) for (int k = 0; k < 8; k++) {                /* bloco da ponta */
+        const char v = LOCK[r][k];
+        g_balloon_atlas[(LOCK_CELL_Y + r) * BAL_ATLAS_W + LOCK_CELL_X + k] = v == '.' ? 0 : pal_rgba(v - '0');
+    }
 }

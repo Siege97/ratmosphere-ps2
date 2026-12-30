@@ -24,6 +24,8 @@ int main(void)
 {
     game_init(1);
     sprites_build();
+    for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)       /* o espaço do bloco da ponta no atlas tem que estar livre antes de scenery_build */
+        if (g_balloon_atlas[(LOCK_CELL_Y + y) * BAL_ATLAS_W + LOCK_CELL_X + x]) { fprintf(stderr, "atlas: espaço do bloco já usado\n"); return 1; }
     scenery_build();
 
     printf("BG\n");
@@ -91,6 +93,9 @@ int main(void)
         printf("LEVEL %d\n", lv);
         for (int i = 0; i < g_nsolids; i++)
             printf("SOLID %s %d %d %d %d\n", NAMES[g_solids[i].t], (int)g_solids[i].x, (int)g_solids[i].y, (int)g_solids[i].w, (int)g_solids[i].h);
+        printf("LOCKS ");
+        { int first = 1; for (int i = 0; i < g_nsolids; i++) if (g_solids[i].lock) { printf("%s%d,%d", first ? "" : " ", (int)g_solids[i].x, (int)g_solids[i].y); first = 0; } }
+        printf("\n");
         for (int i = 0; i < g_npits; i++) printf("PIT %d %d %d %d\n", (int)g_pits[i].x, (int)g_pits[i].y, (int)g_pits[i].w, (int)g_pits[i].h);
         for (int i = 0; i < game_spawn_count(); i++) { float x, y; game_spawn_get(i, &x, &y); printf("SPAWN %d %d\n", (int)x, (int)y); }
         if (lv == 0) continue;
@@ -120,6 +125,19 @@ int main(void)
                 const int have = p ? 1 : 0;
                 if ((want > 0) != have) { fprintf(stderr, "tile vertical %d diferente em (%d,%d)\n", tile, x, y); return 1; }
             }
+        }
+        {   /* bloco da ponta: tile do atlas == desenho por pixel, e só o último elo de cada coluna é bloco */
+            Solid lk = { 0 }; lk.t = T_CHAIN; lk.x = 40; lk.y = 80; lk.lock = 1;
+            memset(vgrid, 0, sizeof vgrid);
+            vbase_y = 80;
+            scenery_draw_chain_px(vgrid_fill, NULL, &lk);
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+                const int have = g_balloon_atlas[(scenery_chain_cell_y(&lk) + y) * BAL_ATLAS_W + scenery_chain_cell_x(&lk) + x] ? 1 : 0;
+                if ((vgrid[y][x] > 0) != have) { fprintf(stderr, "bloco da ponta diferente em (%d,%d)\n", x, y); return 1; }
+            }
+            int nlock = 0;
+            for (int i = 0; i < g_nsolids; i++) if (g_solids[i].lock) nlock++;
+            if (nlock != 4) { fprintf(stderr, "esperava 4 blocos, achei %d\n", nlock); return 1; }
         }
         int k = 0;
         for (int i = 0; i < g_nsolids; i++) {

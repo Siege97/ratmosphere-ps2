@@ -93,6 +93,7 @@ for (const lv of [0, 1]) {
   mod.loadLevel(lv);
   out += `LEVEL ${lv}\n`;
   mod.solids.forEach(s => { out += `SOLID ${s.t} ${s.x} ${s.y} ${s.w} ${s.h}\n`; });
+  out += `LOCKS ${mod.solids.filter(s => s.lock).map(s => s.x + ',' + s.y).join(' ')}\n`;
   mod.pits.forEach(q => { out += `PIT ${q.x} ${q.y} ${q.w} ${q.h}\n`; });
   mod.spawns.forEach(q => { out += `SPAWN ${q.x} ${q.y}\n`; });
   if (lv === 0) continue;                                  // o fundo e os desenhos da fase 1 já foram comparados acima
