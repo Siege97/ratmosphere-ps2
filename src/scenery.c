@@ -192,8 +192,8 @@ void scenery_draw_slime(FillFn fn, void *ctx, const Solid *r, double t)
 }
 
 /* ---------- corrente ---------- */
-static const char *const CHAIN[8] = { "................", "................", "7777766666......", "55......55......",
-                                      "66......66777777", "55......55555555", "................", "5555555555......" };
+static const char *const CHAIN[8] = { "................", "7777766666......", "55......55......", "66......66777777",
+                                      "55......55555555", "................", "5555555555......", "................" };
 
 /* a corrente pendurada (abaixo do teto) usa o mesmo desenho girado 90 graus, com os elos alternando ao longo de y */
 static int chain_vertical(const Solid *c) { return c->y > 0; }

@@ -487,7 +487,7 @@ button:active { border-bottom-width: 2px; transform: translateY(2px); }
     g.fillRect(x + 3 + ((x / 8 + y / 8) % 3), y + 6 - Math.floor(ph * 5), 1, 1);
     g.globalAlpha = 1;
   }
-  const CHAIN = ['................', '................', '7777766666......', '55......55......', '66......66777777', '55......55555555', '................', '5555555555......'];   /* sprite do usuário: 2 tiles de 8x8 (esq. e dir.) alternados */
+  const CHAIN = ['................', '7777766666......', '55......55......', '66......66777777', '55......55555555', '................', '5555555555......', '................'];   /* sprite do usuário: 2 tiles de 8x8 (esq. e dir.) alternados */
   /* Onda de uma batida na corrente: x0 = centro da fonte (o ratinho, se bateu no teto; a coluna, se bateu numa corrente pendurada),
      mx = centro do ratinho (o balanço vai para o lado oposto). Elos do teto a menos de 48 px sobem e descem com atraso crescente;
      as correntes penduradas ligadas a eles balançam (a onda desce pela coluna) e, se a batida foi numa pendurada, a onda sai do elo batido. */
