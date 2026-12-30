@@ -70,36 +70,6 @@ static void test_side_hit_on_hanging_chain(void)
     CHECK(g_mouse.dashUsed == dashbefore, "corrente não recarrega o dash");
 }
 
-static void test_lock_stuns(void)
-{
-    game_init(4);
-    game_set_level(1);                       /* o bloco da coluna x = 40 fica em y = 80 */
-    Input idle = none();
-    run(&idle, 2);
-    /* batida de lado no bloco: atordoa por 0,10 s */
-    g_mouse.x = 18; g_mouse.y = 90; g_mouse.vx = 80; g_mouse.vy = 0; g_mouse.grounded = 0; g_mouse.stun = 0;
-    float maxstun = 0;
-    int f = 0;
-    for (; f < 40 && maxstun == 0; f++) { step1(&idle, DT); if (g_mouse.stun > maxstun) maxstun = g_mouse.stun; }
-    CHECK(maxstun > 0.08f && maxstun <= 0.10f + 1e-4f, "bater no bloco atordoa por 0,10 s (stun = %.3f)", maxstun);
-    Input flap = none(); flap.flap = 1; flap.dir = -1;
-    const float vy0 = g_mouse.vy;
-    step1(&flap, DT);
-    CHECK(g_mouse.vy >= vy0, "atordoado não bate asas (vy %.1f -> %.1f)", vy0, g_mouse.vy);
-    for (int i = 0; i < 12; i++) step1(&idle, DT);
-    CHECK(g_mouse.stun <= 0, "o atordoamento acaba (stun = %.3f)", g_mouse.stun);
-    const float vy1 = g_mouse.vy;
-    step1(&flap, DT);
-    CHECK(g_mouse.vy < vy1, "depois do atordoamento volta a bater asas (vy %.1f -> %.1f)", vy1, g_mouse.vy);
-    /* bater num elo comum não atordoa */
-    game_set_level(1);
-    run(&idle, 2);
-    g_mouse.x = 18; g_mouse.y = 48; g_mouse.vx = 80; g_mouse.vy = 0; g_mouse.grounded = 0; g_mouse.stun = 0;
-    float s2 = 0;
-    for (int i = 0; i < 25; i++) { step1(&idle, DT); if (g_mouse.stun > s2) s2 = g_mouse.stun; }
-    CHECK(s2 == 0, "elo comum não atordoa (stun = %.3f)", s2);
-}
-
 static void test_walk_into_pit_plunges_and_respawns(void)
 {
     game_init(3);
@@ -249,7 +219,6 @@ int main(void)
     test_gravity_and_landing();
     test_flap_rises_and_chain_pushes_down();
     test_side_hit_on_hanging_chain();
-    test_lock_stuns();
     test_walk_into_pit_plunges_and_respawns();
     test_pop_both_falls_crashes_respawns();
     test_dash_uses_and_recharges();

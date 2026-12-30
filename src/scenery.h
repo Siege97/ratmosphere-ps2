@@ -31,9 +31,6 @@ void scenery_draw_chain_px(FillFn fn, void *ctx, const Solid *chain);   /* versÃ
 #define CHAIN_CELL_X 32                                             /* corrente do teto (horizontal): 2 tiles de 8 px */
 #define CHAIN_VCELL_X 48                                            /* corrente pendurada (vertical, y > 0): 2 tiles de 8 px */
 int scenery_chain_tile(const Solid *chain);                   /* 0 ou 1 conforme a coluna (teto) ou a linha (pendurada) do elo */
-#define LOCK_CELL_X 48                                              /* bloco da ponta das correntes penduradas: 8x8 em (48, 8) */
-#define LOCK_CELL_Y 8
-int scenery_chain_cell_x(const Solid *chain);                 /* x do tile da corrente (ou do bloco) no atlas pequeno */
-int scenery_chain_cell_y(const Solid *chain);                 /* y do tile (0, ou LOCK_CELL_Y para o bloco) */
+int scenery_chain_cell_x(const Solid *chain);                 /* x do tile da corrente no atlas pequeno */
 
 #endif

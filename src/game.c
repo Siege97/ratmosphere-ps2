@@ -155,10 +155,7 @@ static void build_level(void)
         for (int c = 18; c <= 21; c++) add(c * 8, 8, 8, 8, T_SPIKE);            /* teto: pontas para baixo */
         for (int c = 15; c <= 24; c++) add(c * 8, 208, 8, 8, T_SPIKE);          /* chão: pontas para cima (só o desenho muda) */
         static const int CH[4][2] = { { 5, 10 }, { 11, 4 }, { 28, 4 }, { 34, 10 } };   /* coluna, última linha */
-        for (int k = 0; k < 4; k++) for (int r = 1; r <= CH[k][1]; r++) {
-            add(CH[k][0] * 8, r * 8, 8, 8, T_CHAIN);
-            if (r == CH[k][1] && g_nsolids > 0) g_solids[g_nsolids - 1].lock = 1;     /* o último elo é o bloco */
-        }
+        for (int k = 0; k < 4; k++) for (int r = 1; r <= CH[k][1]; r++) add(CH[k][0] * 8, r * 8, 8, 8, T_CHAIN);
         for (int x = 0; x < SCR_W; x += 8) add((float)x, 0, 8, 8, T_CHAIN);
     }
 }
@@ -253,7 +250,7 @@ static int pick_spawn(const Mouse *m)
 static void respawn(Mouse *m)
 {
     if (m->out) { m->state = S_OUT; m->balloons[0] = m->balloons[1] = 0; return; }
-    m->chainHeat = 0; m->stun = 0;
+    m->chainHeat = 0;
     const int pick = pick_spawn(m);
     m->hist[1] = m->hist[0]; m->hist[0] = pick;
     m->x = spawns[pick].x; m->y = spawns[pick].y; m->vx = 0; m->vy = 0;
@@ -496,8 +493,6 @@ void game_chain_wave(const Solid *src, float x0, float mx)
 typedef struct { int si, ri; } Pend;
 #define MAX_PEND 192
 
-#define STUN_TIME 0.10f
-static const Input NO_INPUT = { 0, 0, 0, 0, 0 };
 static void step_mouse(Mouse *m, const Input *inp, float dt)
 {
     if (m->chainHeat > 0) m->chainHeat = fmaxf(0, m->chainHeat - dt * P_CHAIN_COOL);
@@ -534,7 +529,6 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
     if (m->dashUsed && m->dashCd <= 0 && m->dashT <= 0 && m->grounded && m->state == S_ALIVE) recharge_dash(m);
     if (m->dashUsed && m->state == S_ALIVE && (m->dashReload -= dt) <= 0) recharge_dash(m);
     if (m->bumpCd > 0) m->bumpCd -= dt;
-    if (m->stun > 0) { m->stun -= dt; inp = &NO_INPUT; }      /* atordoado: ignora os controles (a física continua) */
     if (m->state != S_ALIVE) { end_dash(m); m->dashUsed = 0; }
 
     const int alive = m->state == S_ALIVE;
@@ -619,7 +613,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
                 }
                 m->x = dirX > 0 ? sd->x - (r->ox + r->w) : sd->x + sd->w - r->ox;
                 if (r->kind == R_BODY && !(sd->t == T_CHAIN && sd->y > 0)) bodyWall = 1;   /* corrente (como a do teto) não recarrega o dash */
-                if (!hitX || sd->t == T_RUBBER || sd->lock) hitX = sd;                    /* o bloco da ponta tem prioridade (atordoa) */
+                if (!hitX || sd->t == T_RUBBER) hitX = sd;
             }
         }
     }
@@ -633,7 +627,6 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
             end_dash(m);
             m->vy += (rndf() < 0.5f ? -14.0f : 14.0f);
             game_chain_wave(hitX, hitX->x + 4, m->x + 4);
-            if (hitX->lock) m->stun = STUN_TIME;
             if (m->ctl >= 0) sfx(SFX_CHAIN, 0);
         } else m->vx = m->grounded ? 0 : -m->vx * 0.35f;
     }
@@ -668,7 +661,7 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
                 m->y = sd->y + sd->h - r->oy;
                 if (r->kind == R_BODY && sd->t != T_CHAIN) bodyWall = 1;
                 if (r->kind == R_BAL && sd->t == T_BRICK) balBrick = 1;
-                if (!bonked || sd->t == T_RUBBER || sd->lock) bonked = sd;
+                if (!bonked || sd->t == T_RUBBER) bonked = sd;
             }
         }
     }
@@ -702,7 +695,6 @@ static void step_mouse(Mouse *m, const Input *inp, float dt)
             end_dash(m);
             m->vx += (rndf() < 0.5f ? -14.0f : 14.0f);
             game_chain_wave(bonked, bonked->y > 0 ? bonked->x + 4 : m->x + 4, m->x + 4);
-            if (bonked->lock) m->stun = STUN_TIME;
             if (m->ctl >= 0) sfx(SFX_CHAIN, 0);
         } else if (balBrick) { m->vy = fmaxf(fabsf(vyb) * 0.8f, 45) * 0.5f; sfx(SFX_BONK, 0); }
         else { m->vy = -vyb * 0.35f; sfx(SFX_BONK, 0); }
